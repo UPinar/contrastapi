@@ -14,7 +14,11 @@
 #define VALIDATE_DOMAIN_NAME_MAX_LEN  253
 #define VALIDATE_DOMAIN_LABEL_MAX_LEN 63
 
-#define VALIDATE_PUBLIC_DNS_NAME_REFUSAL_MESSAGE "Provide a public domain name, such as example.com."
+#define VALIDATE_PUBLIC_DNS_NAME_REFUSAL_MESSAGE "Provide a public domain name, such as example.com. For an IP address, call ip_lookup."
+
+#define VALIDATE_WATCHLIST_DOMAIN_REFUSAL_MESSAGE "Provide a public domain name, such as example.com. An IP address goes in ip_address."
+
+#define VALIDATE_WATCHLIST_IP_REFUSAL_MESSAGE "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. A domain goes in domain."
 
 #define VALIDATE_DKIM_SELECTOR_MAX_LEN (VALIDATE_DOMAIN_NAME_MAX_LEN - 15)
 

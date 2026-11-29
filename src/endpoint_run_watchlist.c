@@ -16,6 +16,7 @@
 #include "registryask.h"
 #include "request.h"
 #include "serialize.h"
+#include "validate.h"
 #include "watchlist/watchlist.h"
 
 #define WATCHLIST_NEEDS_KEY_REFUSAL_MESSAGE           "watchlist needs a Pro API key: " PRICING_PAGE_URL
@@ -364,7 +365,7 @@ static EndpointRunStatus_t static_WATCHLISTEDITRunItems(PGconn* conn, const Endp
   WATCHLISTEDITItemsDbParams_t db_params;
   if (!static_WATCHLISTEDITBuildItemsDbParams(watchlist_edit_params, &db_params))
   {
-    *message_out = IPGUARD_GLOBALLY_REACHABLE_IP_REFUSAL_MESSAGE;
+    *message_out = VALIDATE_WATCHLIST_IP_REFUSAL_MESSAGE;
     return ENDPOINT_RUN_REFUSED;
   }
 

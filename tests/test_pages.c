@@ -91,6 +91,8 @@ static const ServedFile_t SERVED_FILES[] = {
   { "/llms-full.txt",                  "text/plain; charset=utf-8",      "public, max-age=600",  "", "docs/API_Documentation.md" },
   { "/sitemap.xml",                    "application/xml",                "public, max-age=600",  "", "web/sitemap.xml" },
   { "/.well-known/security.txt",       "text/plain; charset=utf-8",      "public, max-age=600",  "", "web/well-known/security.txt" },
+  { "/.well-known/x402",               "application/json",               "public, max-age=600",  "Access-Control-Allow-Origin: *\r\n", "web/well-known/x402.json" },
+  { "/.well-known/x402.json",          "application/json",               "public, max-age=600",  "Access-Control-Allow-Origin: *\r\n", "web/well-known/x402.json" },
   { "/.well-known/mcp/server-card.json",          "application/json",    "public, max-age=600",  "", NULL },
   { "/.well-known/mcp-server.json",               "application/json",    "public, max-age=600",  "", NULL },
   { "/mcp.json",                                  "application/json",    "public, max-age=600",  "", NULL },
@@ -1502,7 +1504,7 @@ static bool static_isTextContentType(const char* content_type)
   return false;
 }
 
-#define PAGES_TEST_TEXT_FILE_COUNT 32
+#define PAGES_TEST_TEXT_FILE_COUNT 34
 
 void test_no_served_text_file_holds_an_em_dash(void)
 {

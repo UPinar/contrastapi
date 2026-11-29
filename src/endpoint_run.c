@@ -462,12 +462,14 @@ EndpointRunStatus_t endpoint_DNSLOOKUPRun(PGconn* conn, const EndpointAnyParams_
 {
   (void)conn;
 
-  DNSLOOKUPRecord_t   record;
-  EndpointRunStatus_t run_status = ENDPOINT_RUN_NO_MEMORY;
-  switch (dns_lookupDomain(params->m_dnsLookup.ma_domain, &record))
+  DNSLOOKUPRecord_t        record;
+  DnsCaaClimb_t            climb;
+  DnsAppliedCaaRecordSet_t applied_caa;
+  EndpointRunStatus_t      run_status = ENDPOINT_RUN_NO_MEMORY;
+  switch (dns_lookupDomainAndAppliedCaa(params->m_dnsLookup.ma_domain, &record, &climb, &applied_caa))
   {
     case DNS_LOOKUP_OK:
-      serialize_DNSLOOKUP_response(&record, json_buf);
+      serialize_DNSLOOKUP_response(&record, &applied_caa, json_buf);
       run_status = ENDPOINT_RUN_OK;
       break;
     case DNS_LOOKUP_NOT_FOUND:
@@ -485,6 +487,7 @@ EndpointRunStatus_t endpoint_DNSLOOKUPRun(PGconn* conn, const EndpointAnyParams_
       break;
   }
   dns_DNSLOOKUPRecordFree(&record);
+  dns_caaClimbFree(&climb);
   return run_status;
 }
 

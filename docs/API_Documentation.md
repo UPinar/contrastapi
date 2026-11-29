@@ -564,7 +564,7 @@ curl "https://api.contrastcyber.com/cve_products/CVE-2021-44228?vendor=cisco&lim
 | `400`  | `cve_id` not a valid CVE ID |
 | `400`  | `vendor` or `product` holds a `%` (`"vendor must not contain wildcard %"`), or is longer than 128 bytes |
 | `400`  | `limit` outside 1–50, or `offset` below 0 |
-| `404`  | CVE not in database (`"CVE not found"`) |
+| `404`  | CVE not in database (`"CVE not found; cve_lookup tells whether CVE.org has published, reserved or rejected it"`) |
 | `500`  | database error |
 
 ---
@@ -689,7 +689,7 @@ then misses the CVE. [CPE Search](#cpe-search-get-cpe_search) lists those names,
 
 `product_filter_note` always holds this text:
 
-`"This filter matches names exactly. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find other spellings."`
+`"This filter matches names exactly, in lower case with _ for a space. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find the names."`
 
 With `vendor=apache`, the body holds `product_filter_note` before `results`. `results` is shortened here:
 
@@ -699,7 +699,7 @@ With `vendor=apache`, the body holds `product_filter_note` before `results`. `re
   "limit": 20,
   "offset": 0,
   "next_offset": 2,
-  "product_filter_note": "This filter matches names exactly. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find other spellings.",
+  "product_filter_note": "This filter matches names exactly, in lower case with _ for a space. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find the names.",
   "results": [ … ],
   "credits": {"charged": 1, "remaining": 29}
 }
@@ -1392,7 +1392,7 @@ curl "https://api.contrastcyber.com/product_exposure?vendor=nodejs&product=node.
     "worst_risk_score": 98.5,
     "most_recent_published": "2024-11-02"
   },
-  "product_filter_note": "This filter matches names exactly. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find other spellings.",
+  "product_filter_note": "This filter matches names exactly, in lower case with _ for a space. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find the names.",
   "top_cves": [
     { "cve_id": "CVE-2023-20198", "risk_score": 98.5, "label": "CRITICAL" }
   ],
@@ -2515,6 +2515,7 @@ trailing dot, an IP address, a URL and a port are refused.
     "caa": null
   },
   "unavailable": {"caa": "timeout"},
+  "applied_caa": {"available": false, "reason": "timeout"},
   "non_public_addresses": [],
   "services": [{"name": "google-workspace", "evidence": "google-site-verification"}],
   "summary": "1 A, 1 AAAA, 2 NS, 1 MX, 2 TXT, 1 SOA records for example.com; 1 record type unavailable",
@@ -2535,6 +2536,11 @@ trailing dot, an IP address, a URL and a port are refused.
 | `records.soa` | object, or null | `mname`, `rname` and `serial` of the first SOA record. It is null when the domain has no SOA record of its own |
 | `records.caa` | array of objects, or null | One `{"flags": 0, "tag": "issue", "value": "letsencrypt.org"}` for each CAA record (RFC 8659). The flag 128 marks a critical record |
 | `unavailable` | object | Each record type whose question failed, with its reason. It is `{}` when every question was answered |
+| `applied_caa` | object | The CAA records that apply to `domain`, and the name that holds them. See below |
+| `applied_caa.available` | boolean | false when the records are not known. `reason` then says why |
+| `applied_caa.reason` | string | Only when `available` is false. One of the reasons below |
+| `applied_caa.record_name` | string, or null | The name that holds the records: `domain` itself or one of its parents. It is null when no name up to the registered domain holds CAA records |
+| `applied_caa.records` | array of objects, or null | The records of `record_name`, written as in `records.caa`. It is null when `record_name` is null |
 | `non_public_addresses` | array of strings | The addresses of `a` and `aaaa` that are not globally reachable, such as `10.0.0.7` or `fd00::1` |
 | `services` | array of objects | One `{"name": ..., "evidence": ...}` for each service a TXT record names. `evidence` is the word the record holds. `google-workspace` is listed only when `records.mx` also holds a host that is `google.com`, `googlemail.com` or a name under one |
 | `summary` | string | The record count of each type, and the number of types that are unavailable |
@@ -2542,6 +2548,15 @@ trailing dot, an IP address, a URL and a port are refused.
 An empty array means the resolver answered, and the domain has no record of that type. `null` means
 the question failed, and `unavailable` gives the reason. The one exception is `soa`: it is also
 null when the answer holds no SOA record.
+
+`applied_caa` holds the CAA records that apply to `domain` (RFC 8659 § 3), as far as this lookup
+asks. They are the records of the first name, from `domain` up to its
+registered domain, that holds CAA records. For `www.example.com` they can be the records of
+`example.com`, while `records.caa` is `[]`. No name above the registered domain, such as `com`, is asked, although a certificate authority may ask it.
+A `domain` with CAA records of its own holds them itself, and no parent is asked.
+A `domain` that is itself a public suffix, such as `co.uk`, gets its own records.
+A record with flags 128 whose tag an authority does not know forbids that authority to issue.
+[Cert Search](#cert-search-get-cert_searchdomain) lists the certificates already issued for a name.
 
 A name is written without its trailing dot. A space, a control
 byte and a byte above 0x7E become a decimal escape, such as `\032`. A dot inside a label and some
@@ -2559,7 +2574,8 @@ becomes `\u0000`, and a byte that is not part of a whole UTF-8 character becomes
 | `malformed_answer` | The answer could not be read, or it held more than 256 records |
 | `not_public_name` | A record belongs to a name only a local network can answer, or a CNAME of the answer leads to one, such as `db.internal`. Neither its records nor whether it exists are shown. A `cname` question is the exception: it shows the target. A label of an underscore and then a usual label, such as `_domainkey`, before the last label does not make a name local |
 | `timeout` | No answer came within 5 seconds |
-| `no_resolver` | The server has no resolver it can ask. A DNS Lookup answer never shows it: then no record type is answered, and the request fails with `502`. Other endpoints that point here can show it |
+| `no_resolver` | The server has no resolver it can ask. In `records`, a DNS Lookup answer never shows it: then no record type is answered, and the request fails with `502`. `applied_caa` and other endpoints that point here can show it |
+| `too_many_names` | `applied_caa` only. `domain` has no CAA record of its own and more parents up to its registered domain than one lookup can ask, so no parent is asked |
 
 `services` comes from the file `dns/txt-service-detect.yaml` of
 [nuclei-templates](https://github.com/projectdiscovery/nuclei-templates) (MIT license). It holds 96
@@ -2570,9 +2586,9 @@ once, even when several records name it.
 
 | Status | When | Body |
 |--------|------|------|
-| `400`  | The domain is not a public domain name, as the Parameters section above says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` |
+| `400`  | The domain is not a public domain name, as the Parameters section above says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` |
 | `400`  | No domain after `/dns_lookup/` | `{"error":{"code":"bad_request","message":"domain is required"}}` |
-| `404`  | No record type was answered, and the resolver said the domain does not exist | `{"error":{"code":"not_found","message":"domain does not exist"}}` |
+| `404`  | No record type was answered, and the resolver said the domain does not exist | `{"error":{"code":"not_found","message":"domain does not exist; whois_lookup tells whether it is registered"}}` |
 | `502`  | No record type was answered, and the resolver did not say the domain does not exist | `{"error":{"code":"upstream_unavailable","message":"upstream service unavailable"}}` |
 | `503`  | The server is busy with requests to outside services. Try again after the `Retry-After` wait | `{"error":{"code":"upstream_busy","message":"upstream service busy","retry_after_seconds":5}}` |
 
@@ -2645,7 +2661,7 @@ whether anyone can claim it.
 
 | Status | When | Body |
 |--------|------|------|
-| `400`  | The host name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` |
+| `400`  | The host name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` |
 | `400`  | No host name after `/dns_takeover_check/` | `{"error":{"code":"bad_request","message":"domain is required"}}` |
 | `404`  | The resolver answered the CNAME question that the host name does not exist | `{"error":{"code":"not_found","message":"hostname does not exist"}}` |
 | `502`  | A CNAME question of the chain failed with an answer other than NXDOMAIN, or got no answer in 5 seconds. Or the chain holds more than 8 targets, or a target that is not a public domain name, such as `_x.example.com` | `{"error":{"code":"upstream_unavailable","message":"upstream service unavailable"}}` |
@@ -2913,12 +2929,12 @@ judge every `present` key of every selector and give the worst result. A key tha
 
 | Status | When | Body |
 |--------|------|------|
-| `400`  | The domain is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` |
+| `400`  | The domain is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` |
 | `400`  | No domain after `/email_auth_check/` | `{"error":{"code":"bad_request","message":"domain is required"}}` |
 | `400`  | `dkim_selector` is empty, or breaks a label rule of Parameters | `{"error":{"code":"bad_request","message":"dkim_selector must be labels of 1 to 63 letters, digits and hyphens, with dots between them, such as google. A label must not start or end with a hyphen."}}` |
 | `400`  | `dkim_selector` is longer than 238 bytes | `{"error":{"code":"bad_request","message":"dkim_selector is too long"}}` |
 | `400`  | `<dkim_selector>._domainkey.<domain>` is longer than 253 bytes | `{"error":{"code":"bad_request","message":"dkim_selector and domain make a name longer than 253 bytes"}}` |
-| `404`  | The domain itself does not exist. It is also sent when the TXT or MX answer says the domain does not exist and the resolver gave no usable answer about the name itself. A domain that is a CNAME whose target does not exist gets `200`, with `dangling` true | `{"error":{"code":"not_found","message":"domain does not exist"}}` |
+| `404`  | The domain itself does not exist. It is also sent when the TXT or MX answer says the domain does not exist and the resolver gave no usable answer about the name itself. A domain that is a CNAME whose target does not exist gets `200`, with `dangling` true | `{"error":{"code":"not_found","message":"domain does not exist; whois_lookup tells whether it is registered"}}` |
 | `502`  | No question of the first round but the CNAME one got a NOERROR or an NXDOMAIN answer in 5 seconds | `{"error":{"code":"upstream_unavailable","message":"upstream service unavailable"}}` |
 | `503`  | The server is busy with requests to outside services. Try again after the `Retry-After` wait | `{"error":{"code":"upstream_busy","message":"upstream service busy","retry_after_seconds":5}}` |
 
@@ -3155,7 +3171,7 @@ A name is written as on `/dns_lookup/`, then escaped into a JSON string as
 
 | Status | When | Body |
 |--------|------|------|
-| `400`  | The address is not a globally reachable IPv4 or IPv6 address, as the Parameters section above says | `{"error":{"code":"bad_request","message":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888."}}` |
+| `400`  | The address is not a globally reachable IPv4 or IPv6 address, as the Parameters section above says | `{"error":{"code":"bad_request","message":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. For a domain, call dns_lookup."}}` |
 | `400`  | No address after `/ip_lookup/` | `{"error":{"code":"bad_request","message":"ip_address is required"}}` |
 | `400`  | A `%` of the path segment does not start a valid escape | `{"error":{"code":"bad_request","message":"ip_address is not valid percent-encoding"}}` |
 | `400`  | The path segment decodes `%00` | `{"error":{"code":"bad_request","message":"ip_address must not contain control characters"}}` |
@@ -3528,7 +3544,7 @@ checked with 300 seconds of slack.
 
 | Status | When | Body |
 |--------|------|------|
-| `400`  | The host name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` |
+| `400`  | The host name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` |
 | `400`  | No host name after `/ssl_check/` | `{"error":{"code":"bad_request","message":"domain is required"}}` |
 | `400`  | No address of the host name is globally reachable, or its records lead to a name only a local network can answer | `{"error":{"code":"bad_request","message":"hostname has no globally reachable address"}}` |
 | `404`  | The resolver said the host name does not exist. It is also sent when the host name has no A or AAAA record, and the resolver gave no usable answer about the name itself | `{"error":{"code":"not_found","message":"hostname does not exist"}}` |
@@ -3819,7 +3835,7 @@ own. This rule reads it. Each issue below warns, and it names no origin.
 
 | Status | When | Body |
 |--------|------|------|
-| `400`  | The host name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` |
+| `400`  | The host name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` |
 | `400`  | No host name after `/headers_check/` | `{"error":{"code":"bad_request","message":"domain is required"}}` |
 | `400`  | `include_full_header_values` is neither `true` nor `false` | `{"error":{"code":"bad_request","message":"include_full_header_values must be true or false"}}` |
 | `400`  | The server refused an address of the host name, because it is not globally reachable, and no other address took the connection. The message is in the table below | `{"error":{"code":"bad_request","message":"hostname resolves to an address that is not globally reachable"}}` |
@@ -3832,7 +3848,7 @@ own. This rule reads it. Each issue below warns, and it names no origin.
 | `the host name did not resolve` | `504` | The resolver gave no address for the host name |
 | `no address of the site took a connection on port 443` | `504` | Every address refused the connection |
 | `the site did not answer in time: a connection may take 2000 ms, and the whole fetch 5000 ms` | `504` | A connection did not open within 2000 ms, or the fetch passed its deadline |
-| `the TLS handshake with the site failed, or its certificate did not verify; /ssl_check shows why` | `504` | The handshake failed, or the certificate did not verify. [SSL Check](#ssl-check-get-ssl_checkdomain) says why |
+| `the TLS handshake with the site failed, or its certificate did not verify; call ssl_check to see why` | `504` | The handshake failed, or the certificate did not verify. [SSL Check](#ssl-check-get-ssl_checkdomain) says why |
 | `hostname resolves to an address that is not globally reachable` | `400` | The server refused an address, and no other address took the connection |
 
 A refused host name pays its 1 credit, and so do a `502` and a `504`. A `503` costs nothing.
@@ -4040,7 +4056,7 @@ answer came with a `Content-Encoding` other than `identity`, so its body was not
 
 | Status | When | Body |
 |--------|------|------|
-| `400`  | The host name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` |
+| `400`  | The host name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` |
 | `400`  | No host name after `/well_known/` | `{"error":{"code":"bad_request","message":"domain is required"}}` |
 | `400`  | The server refused an address of the host name, because it is not globally reachable, and no other address took the connection | `{"error":{"code":"bad_request","message":"hostname resolves to an address that is not globally reachable"}}` |
 | `500`  | The throttle count could not be read or written, so nothing was fetched | `{"error":{"code":"internal_error","message":"internal server error"}}` |
@@ -4366,7 +4382,7 @@ key, a colon and a value. The first value of a text or a date that the server ca
 
 | Status | When | Body |
 |--------|------|------|
-| `400`  | The name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` |
+| `400`  | The name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` |
 | `400`  | No domain after `/whois_lookup/` | `{"error":{"code":"bad_request","message":"domain is required"}}` |
 | `400`  | The name is a public suffix, such as `co.uk`. The server sends no request | `{"error":{"code":"bad_request","message":"domain is a public suffix, such as co.uk; name a domain registered under it"}}` |
 | `404`  | The RDAP server answered 404 for the registrable domain, or a WHOIS server answered with its text for a name no one has registered | `{"error":{"code":"not_found","message":"domain is not registered"}}` |
@@ -4502,7 +4518,7 @@ An answer without the capture list holds only `domain`, `available`, `reason`,
 
 | Status | When | Body |
 |--------|------|------|
-| `400`  | The name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` |
+| `400`  | The name is not a public domain name, as the Parameters section of DNS Lookup says | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` |
 | `400`  | No host name after `/wayback_lookup/` | `{"error":{"code":"bad_request","message":"domain is required"}}` |
 | `500`  | The server could not count the CDX request, or could not check whether the CDX server asked it to wait | `{"error":{"code":"internal_error","message":"internal server error"}}` |
 | `502`  | The CDX server gave no answer the server can use, such as no answer before the 10000 ms deadline, a status other than 200 or 429, a body longer than 64 KiB, a body that is not a list of captures, more captures than the server asked for, or no earliest capture in the answer of the second request | `{"error":{"code":"upstream_unavailable","message":"upstream service unavailable"}}` |
@@ -5231,7 +5247,8 @@ The answer of a package list edit, here an `add` of two packages of which the li
 | `400`  | A `dns_lookup`, `ssl_check`, `whois_lookup`, `headers_check` or `cert_search` item without a `domain`, or with another value | `{"error":{"code":"bad_request","message":"dns_lookup, ssl_check, whois_lookup, headers_check and cert_search items take exactly one domain"}}` |
 | `400`  | A `package_check` item without both `ecosystem` and `name`, or with another member | `{"error":{"code":"bad_request","message":"package_check items take one ecosystem and one name, and may take a version"}}` |
 | `400`  | An `ip_lookup` item without an `ip_address`, or with another member | `{"error":{"code":"bad_request","message":"ip_lookup items take exactly one ip_address"}}` |
-| `400`  | An `ip_address` that is not one public IPv4 or IPv6 address, such as a prefix `1.2.3.0/24` or a private address | `{"error":{"code":"bad_request","message":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888."}}` |
+| `400`  | A `domain` that is not a public domain name, such as an IP address | `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. An IP address goes in ip_address."}}` |
+| `400`  | An `ip_address` that is not one public IPv4 or IPv6 address, such as a prefix `1.2.3.0/24` or a private address | `{"error":{"code":"bad_request","message":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. A domain goes in domain."}}` |
 | `400`  | An `ecosystem` that is none of the nine ecosystems | `{"error":{"code":"bad_request","message":"ecosystem must be one of npm, PyPI, Maven, Go, NuGet, RubyGems, crates.io, Packagist or SwiftURL"}}` |
 | `400`  | A `name` that holds a space | `{"error":{"code":"bad_request","message":"name must not contain a space"}}` |
 | `400`  | A `version` that holds a byte that is not visible ASCII | `{"error":{"code":"bad_request","message":"version must hold only visible ASCII characters, with no space"}}` |
@@ -5729,7 +5746,7 @@ curl "https://api.contrastcyber.com/watchlist_events?limit=50" -H "X-API-Key: $K
 | `cves[].in_kev` | boolean | Whether the CVE is in the CISA KEV catalog now |
 | `cves[].kev_patch_deadline` | string or null | The patch deadline of the CVE's KEV entry. An entry with no deadline gives `""`. `null` when the database holds no KEV entry for the CVE |
 | `cves[].known_ransomware` | boolean | Whether the KEV entry records ransomware use. `false` without an entry |
-| `cves[].has_metasploit`, `cves[].poc_count` | boolean, integer | Whether a Metasploit module exists, and the number of references tagged `"Exploit"` by NVD or by the CNA. `poc_count` counts only those tagged references. `risk_score` reads the public PoC count of [`/cve_risk_score`](#cve-risk-score-get-cve_risk_scorecve_id) instead: the exploit references in the NVD and CNA records, also those with no `"Exploit"` tag, or 1 when those records list none and ExploitDB lists the CVE |
+| `cves[].has_metasploit`, `cves[].poc_count` | boolean, integer | Whether a Metasploit module exists, and the number of references tagged `"Exploit"` by NVD or by the CNA. `poc_count` counts only those tagged references, not the GitHub PoC repositories that [`/cve_exploit`](#cve-exploit-get-cve_exploitcve_id) lists from PoC-in-GitHub. `risk_score` reads the public PoC count of [`/cve_risk_score`](#cve-risk-score-get-cve_risk_scorecve_id) instead: the exploit references in the NVD and CNA records, also those with no `"Exploit"` tag, or 1 when those records list none and ExploitDB lists the CVE |
 | `advisories` | object | One entry per advisory of the package events of the page, keyed by advisory id, in the order the answer first names each. `{}` when there is none |
 | `advisories[].source` | string or null | The source of the advisory: `ghsa`, `go`, `pysec`, `rustsec` or `mal`. `null` when the server no longer holds the advisory |
 | `advisories[].aliases` | array | The other ids of the advisory, such as CVE ids. `[]` when the server no longer holds the advisory |
@@ -5863,7 +5880,7 @@ A feed whose name, time or status cannot be read is left out of `db.feeds`. The 
 ```json
 {
   "status": "ok",
-  "version": "2.3.5",
+  "version": "2.3.6",
   "db": {
     "nvd": {
       "cve_count": 251430,
@@ -5898,7 +5915,7 @@ A feed whose name, time or status cannot be read is left out of `db.feeds`. The 
 When the database cannot be read, the answer is HTTP 503 with a `Retry-After: 5` header and this body:
 
 ```json
-{"status":"unavailable","version":"2.3.5","db":null,"credits":{"charged":0}}
+{"status":"unavailable","version":"2.3.6","db":null,"credits":{"charged":0}}
 ```
 
 ---
@@ -6157,6 +6174,8 @@ The server also answers files that are not API endpoints: the web pages and thei
 | `/llms-full.txt` | `text/plain; charset=utf-8` | `public, max-age=600` |
 | `/sitemap.xml` | `application/xml` | `public, max-age=600` |
 | `/.well-known/security.txt` | `text/plain; charset=utf-8` | `public, max-age=600` |
+| `/.well-known/x402` | `application/json` | `public, max-age=600` |
+| `/.well-known/x402.json` | `application/json` | `public, max-age=600` |
 | `/.well-known/mcp/server-card.json` | `application/json` | `public, max-age=600` |
 | `/.well-known/mcp-server.json` | `application/json` | `public, max-age=600` |
 | `/mcp.json` | `application/json` | `public, max-age=600` |
@@ -6172,6 +6191,12 @@ to. Its `serverInfo.version` is the version `/health` sends, and its `serverInfo
 the `instructions` text of `initialize`. Its `serverInfo.homepage` is the home page of this
 server, `serverInfo.repository` is the project's GitHub repository, and its `documentation` links
 `docs/MCP_Documentation.md` there.
+
+The two x402 paths send one manifest of the URLs that take payment per call with x402. Each entry
+of `resources` holds a `url`, a `method` and a `description`. A `GET` entry is an example call,
+with sample values where the call takes them. A `POST` entry is the path alone, because its input goes in the body. The
+manifest holds no price and no pay-to address: the 402 answer of each call carries them. The
+answer allows any origin with `Access-Control-Allow-Origin: *`.
 
 The server has no OAuth, so it sends no OAuth metadata. `/.well-known/oauth-protected-resource`
 and the other OAuth discovery paths are unknown paths.
@@ -6362,10 +6387,10 @@ A REST endpoint answers an error with a JSON body of this shape:
 {"error":{"code":"rate_limited","message":"rate limit exceeded","retry_after_seconds":42}}
 ```
 
-That `rate_limited` body is the one an active key gets. A request with no key, or with an unknown, revoked or expired key, gets `upgrade_url` too:
+That `rate_limited` body is the one an active key gets. A request with no key, or with an unknown, revoked or expired key, is on the free tier. Its `message` gives the wait as minutes:seconds and in seconds, and names the page that sells a Pro key. Its body also holds `upgrade_url`:
 
 ```json
-{"error":{"code":"rate_limited","message":"rate limit exceeded","retry_after_seconds":42,"upgrade_url":"https://api.contrastcyber.com/pricing"}}
+{"error":{"code":"rate_limited","message":"rate limit exceeded: retry in 0:42 (42 seconds), or buy a Pro key at https://api.contrastcyber.com/pricing","retry_after_seconds":42,"upgrade_url":"https://api.contrastcyber.com/pricing"}}
 ```
 
 `code` names the error for a program to match. `message` explains it to a person. This table lists every `code` the server sends. `/health` is an exception: its 503 carries the health body, not this shape. See [Health](#health).
@@ -6401,7 +6426,7 @@ That `rate_limited` body is the one an active key gets. A request with no key, o
 | 503 | `payment_unavailable` | Both settle places are taken, or the facilitator gave no answer to the verify. The response carries `Retry-After: 5`. |
 | 504 | `target_unreachable` | `/ssl_check/` reached no TLS server at the host name. No address took a connection on port 443, the deadline of the check passed, or the TLS handshake failed. `/headers_check/` and `/well_known/` got no answer from the site: the host name did not resolve, no address took a connection on port 443, the deadline passed, or the TLS handshake failed. `/redirect_chain` got no answer to its first request in the same ways, on the port of the url. `message` says why. |
 
-`POST /mcp` uses this shape for its 400, 405, 413, 414, 431 and 501 answers. Its 400 refuses a query parameter on the URL, or the request's framing. Its 401, 429, 500 and 503 answers keep their HTTP status, but the body is a JSON-RPC `error` object with the `message` this table's row sends. The `rate_limited` 429 `message` also names the wait, as in `rate limit exceeded: retry in 42 seconds`. A JSON-RPC fault on `/mcp` answers a JSON-RPC `error` object too. Its `code` is a number. The `ssl_check`, `headers_check`, `well_known` and `redirect_chain` tools answer a `target_unreachable` case with a tool result that has `isError` and the same `message`. See [MCP: `POST /mcp`](#mcp-post-mcp).
+`POST /mcp` uses this shape for its 400, 405, 413, 414, 431 and 501 answers. Its 400 refuses a query parameter on the URL, or the request's framing. Its 401, 429, 500 and 503 answers keep their HTTP status, but the body is a JSON-RPC `error` object with the `message` this table's row sends. The `rate_limited` 429 `message` of an active key also names the wait, as in `rate limit exceeded: retry in 42 seconds`. The free tier's 429 `message` is the REST one above. A JSON-RPC fault on `/mcp` answers a JSON-RPC `error` object too. Its `code` is a number. The `ssl_check`, `headers_check`, `well_known` and `redirect_chain` tools answer a `target_unreachable` case with a tool result that has `isError` and the same `message`. See [MCP: `POST /mcp`](#mcp-post-mcp).
 
 [HTTP status codes](#http-status-codes) lists each REST case with the endpoints it applies to.
 
@@ -6435,11 +6460,11 @@ request target counts the bytes as sent.
 | 400  | A `cve_ids` element repeats an earlier element. Only well-formed IDs are compared, byte for byte. A skipped element is compared with nothing, so `["foo","foo"]` is not a repeat. The body message gives the positions of the first repeat and of the element it repeats: a body whose third ID repeats its first gets `"cve_ids[2] repeats cve_ids[0]"`. A position counts every element, a skipped one too. The message never holds an ID | `/cve_lookup_bulk`, `/cve_triage_bulk` |
 | 400  | No `hashes` (`"hashes is required"`), a `hashes` that is not an array (`"hashes must be an array"`), an empty array, more than 20 elements, or a member other than `hashes` (`"unknown body parameter; the body takes only hashes"`). The other body refusals are those of the CVE bulk endpoints above, with `hashes` in place of `cve_ids` | `/driver_lookup_bulk` |
 | 400  | A `hashes` element repeats an earlier element. The hashes are compared in lower case, so two spellings of one hash are a repeat. The message gives the two positions, such as `"hashes[1] repeats hashes[0]"` | `/driver_lookup_bulk` |
-| 400  | The domain in the path is not a public domain name; body `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` | `/dns_lookup/` |
-| 400  | The host name in the path is not a public domain name; body `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}}` | `/dns_takeover_check/` |
+| 400  | The domain in the path is not a public domain name; body `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` | `/dns_lookup/` |
+| 400  | The host name in the path is not a public domain name; body `{"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}}` | `/dns_takeover_check/` |
 | 400  | No domain in the path; body message `"domain is required"` | `/dns_lookup/` |
 | 400  | No host name in the path; body message `"domain is required"` | `/dns_takeover_check/` |
-| 400  | The address in the path is not a globally reachable IPv4 or IPv6 address; body `{"error":{"code":"bad_request","message":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888."}}` | `/ip_lookup/` |
+| 400  | The address in the path is not a globally reachable IPv4 or IPv6 address; body `{"error":{"code":"bad_request","message":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. For a domain, call dns_lookup."}}` | `/ip_lookup/` |
 | 400  | The id in the path is not a MITRE ATT&CK technique id in upper case; body `{"error":{"code":"bad_request","message":"Provide a MITRE ATT&CK technique id in upper case, such as T1059 or T1059.001."}}` | `/d3fend_for_attack/` |
 | 400  | No id in the path; body message `"attack_technique_id is required"` | `/d3fend_for_attack/` |
 | 400  | No address of the host name is globally reachable, or its records lead to a name only a local network can answer; body `{"error":{"code":"bad_request","message":"hostname has no globally reachable address"}}`. The request still pays its credit | `/ssl_check/` |
@@ -6453,9 +6478,9 @@ request target counts the bytes as sent.
 | 402  | The payment was refused, or was settled already; body code `payment_refused` or `payment_already_used`. The answer carries a new `PAYMENT-REQUIRED` header | every endpoint that takes payment |
 | 402  | The settle of the payment has no result yet; body code `payment_pending`. Retry with the same payment. The answer has no `PAYMENT-REQUIRED` header | every endpoint that takes payment |
 | 404  | The CVE, KEV entry, CWE, domain, host name, AS or order does not exist, or the domain is not registered. A path that neither an endpoint nor a web file serves gets it too | all |
-| 404  | The resolver said the domain does not exist, and no record type was answered; body `{"error":{"code":"not_found","message":"domain does not exist"}}` | `/dns_lookup/{domain}` |
+| 404  | The resolver said the domain does not exist, and no record type was answered; body `{"error":{"code":"not_found","message":"domain does not exist; whois_lookup tells whether it is registered"}}` | `/dns_lookup/{domain}` |
 | 404  | The resolver answered the CNAME question that the host name does not exist; body `{"error":{"code":"not_found","message":"hostname does not exist"}}` | `/dns_takeover_check/{domain}` |
-| 404  | The domain itself does not exist, or the TXT or MX answer says it does not and the resolver gave no usable answer about the name itself. A CNAME whose target does not exist gets `200`, with `dangling` true; body `{"error":{"code":"not_found","message":"domain does not exist"}}` | `/email_auth_check/{domain}` |
+| 404  | The domain itself does not exist, or the TXT or MX answer says it does not and the resolver gave no usable answer about the name itself. A CNAME whose target does not exist gets `200`, with `dangling` true; body `{"error":{"code":"not_found","message":"domain does not exist; whois_lookup tells whether it is registered"}}` | `/email_auth_check/{domain}` |
 | 404  | The resolver said the host name does not exist, or it has no A or AAAA record and the resolver gave no usable answer about the name itself; body `{"error":{"code":"not_found","message":"hostname does not exist"}}` | `/ssl_check/{domain}` |
 | 404  | The host name is a CNAME, and its target has no A or AAAA record; body `{"error":{"code":"not_found","message":"hostname is a CNAME whose target has no A or AAAA record; dns_takeover_check tells whether the target exists"}}` | `/ssl_check/{domain}` |
 | 404  | The host name exists and is not a CNAME, but it has no A or AAAA record; body `{"error":{"code":"not_found","message":"hostname has no A or AAAA record"}}` | `/ssl_check/{domain}` |
@@ -6474,7 +6499,7 @@ request target counts the bytes as sent.
 | 503  | The server is busy with requests to outside services (`upstream_busy`). The response carries `Retry-After: 5`. It costs no credits and carries no `X-RateLimit-*` headers. A request that the endpoint refuses for its method, its parameter names or its values gets that refusal instead. A request with a malformed, unknown, revoked or expired key gets it too | the endpoints that ask an outside service, `/mcp` |
 | 503  | Every place for an image request is in use (`raw_body_busy`). The response carries `Retry-After: 10`. It costs no credits | `/image_inspect` |
 | 503  | The payment cannot be settled now (`payment_unavailable`). The response carries `Retry-After: 5` | every endpoint that takes payment |
-| 503  | The database cannot be read. The body is `{"status":"unavailable","version":"2.3.5","db":null,"credits":{"charged":0}}` and the response carries `Retry-After: 5` | `/health` |
+| 503  | The database cannot be read. The body is `{"status":"unavailable","version":"2.3.6","db":null,"credits":{"charged":0}}` and the response carries `Retry-After: 5` | `/health` |
 | 504  | No TLS server or site was reached at the host name. `message` says why | `/ssl_check/`, `/headers_check/`, `/well_known/`, `/redirect_chain` |
 
 ---

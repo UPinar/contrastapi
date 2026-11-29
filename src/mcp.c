@@ -561,7 +561,7 @@ static char* static_handleMCPToolsCall(const JsonRpcRequest_t* req, PGconn* conn
   {
     usagelog_setUnknownName(tool_name, strlen(tool_name));
     if (protocol_code_out) *protocol_code_out = JSONRPC_ERR_PARAMS;
-    return static_buildRpcErrorEnvelope(req->ma_id, JSONRPC_ERR_PARAMS, "Unknown tool");
+    return static_buildRpcErrorEnvelope(req->ma_id, JSONRPC_ERR_PARAMS, "Unknown tool; tools/list names every tool");
   }
   usagelog_setEndpointName(endpoint);
   if (run_report)

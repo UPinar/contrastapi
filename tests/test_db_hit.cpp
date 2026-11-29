@@ -30,6 +30,7 @@ extern "C" {
 #include "upstream.h"
 #include "request_text.h"
 #include "pages.h"
+#include "pricing.h"
 #include "external/hibp.h"
 #include "dns.h"
 #include "tlsprobe.h"
@@ -228,6 +229,8 @@ extern "C" int               g_stub_DNSLOOKUP_call_count;
 extern "C" int               g_stub_DNSLOOKUP_free_count;
 extern "C" char              g_stub_DNSLOOKUP_last_domain[VALIDATE_DOMAIN_NAME_MAX_LEN + 1];
 extern "C" void            (*g_stub_DNSLOOKUP_on_call)(void);
+extern "C" DnsAnswerStatus_t g_stub_CAACLIMB_answer_status;
+extern "C" int               g_stub_CAACLIMB_free_count;
 
 extern "C" int               g_stub_ASKQUESTIONS_call_count;
 extern "C" DnsAnswerStatus_t g_stub_ASKQUESTIONS_status;
@@ -574,6 +577,8 @@ void setUp(void)
   g_stub_DNSLOOKUP_free_count            = 0;
   g_stub_DNSLOOKUP_on_call               = NULL;
   memset(g_stub_DNSLOOKUP_last_domain, 0, sizeof(g_stub_DNSLOOKUP_last_domain));
+  g_stub_CAACLIMB_answer_status          = DNS_ANSWER_TIMEOUT;
+  g_stub_CAACLIMB_free_count             = 0;
   g_stub_DNSTAKEOVERCHECK_status            = DNS_LOOKUP_OK;
   g_stub_DNSTAKEOVERCHECK_call_count        = 0;
   g_stub_DNSTAKEOVERCHECK_on_call           = NULL;
@@ -1285,7 +1290,8 @@ void test_anon_rate_limited_returns_429(void)
   static_callRequestHandle(req, buf, sizeof(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 429"));
   TEST_ASSERT_NOT_NULL(strstr(buf, R"("code":"rate_limited")"));
-  TEST_ASSERT_NOT_NULL(strstr(buf, R"("message":"rate limit exceeded")"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, R"("message":"rate limit exceeded: retry in )"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, R"(, or buy a Pro key at https://api.contrastcyber.com/pricing")"));
 }
 
 void test_keyed_rl_error_is_refused_with_500(void)
@@ -1662,7 +1668,7 @@ void test_row_neighbours_answer_404_for_free(void)
 
 void test_credit_cost_web_files_0_skip_check(void)
 {
-  TEST_ASSERT_EQUAL_INT(42, pages_sourceCount);
+  TEST_ASSERT_EQUAL_INT(44, pages_sourceCount);
   for (int i = 0; i < pages_sourceCount; i++)
     TEST_ASSERT_EQUAL_UINT_MESSAGE(CREDIT_COST_SENTINEL, static_costForRequest("HEAD", pages_sources[i].mp_httpPath, ""), pages_sources[i].mp_httpPath);
   TEST_ASSERT_EQUAL_UINT(CREDIT_COST_SENTINEL, static_costForPath("/robots.txt"));
@@ -2848,7 +2854,7 @@ void test_KEVLOOKUP_db_not_found_returns_404(void)
   char buf[RESP_BUF];
   static_callRequestHandle(req, buf, sizeof(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 404 Not Found\r\n"));
-  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"error":{"code":"not_found","message":"KEV entry not found"}})"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"error":{"code":"not_found","message":"KEV entry not found; for the CVE record, call cve_lookup"}})"));
 }
 
 void test_KEVLOOKUP_db_error_returns_500(void)
@@ -3047,7 +3053,7 @@ void test_HEALTH_db_error_answers_503_with_retry_after(void)
   TEST_ASSERT_EQUAL_INT(1, static_countResponses(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 503 Service Unavailable\r\n"));
   TEST_ASSERT_NOT_NULL(strstr(buf, "\r\nRetry-After: 5\r\n"));
-  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"status":"unavailable","version":"2.3.5","db":null,"credits":{"charged":0}})"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"status":"unavailable","version":"2.3.6","db":null,"credits":{"charged":0}})"));
   TEST_ASSERT_NULL(strstr(buf, R"("cve_count")"));
 }
 
@@ -3061,7 +3067,7 @@ void test_HEALTH_db_not_found_also_answers_503(void)
   static_callRequestHandle(req, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_INT(1, static_countResponses(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 503 Service Unavailable\r\n"));
-  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"status":"unavailable","version":"2.3.5","db":null,"credits":{"charged":0}})"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"status":"unavailable","version":"2.3.6","db":null,"credits":{"charged":0}})"));
   TEST_ASSERT_NULL(strstr(buf, R"("cve_count")"));
 }
 
@@ -3862,10 +3868,16 @@ static void static_assertRestRateLimitedBody(const char* buf, bool has_upgrade_u
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, static_countResponses(buf), label);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(buf, "HTTP/1.1 429 Too Many Requests\r\n"), label);
   unsigned int retry_after = static_retryAfterOf(buf);
-  char expected[256];
+  char message[160];
+  if (has_upgrade_url)
+    snprintf(message, sizeof(message), "rate limit exceeded: retry in %u:%02u (%u seconds), or buy a Pro key at https://api.contrastcyber.com/pricing",
+             retry_after / 60, retry_after % 60, retry_after);
+  else
+    snprintf(message, sizeof(message), "rate limit exceeded");
+  char expected[384];
   int  expected_len = snprintf(expected, sizeof(expected),
-                               R"({"error":{"code":"rate_limited","message":"rate limit exceeded","retry_after_seconds":%u%s}})" "\n",
-                               retry_after, has_upgrade_url ? R"(,"upgrade_url":"https://api.contrastcyber.com/pricing")" : "");
+                               R"({"error":{"code":"rate_limited","message":"%s","retry_after_seconds":%u%s}})" "\n",
+                               message, retry_after, has_upgrade_url ? R"(,"upgrade_url":"https://api.contrastcyber.com/pricing")" : "");
   TEST_ASSERT_TRUE(expected_len > 0 && (size_t)expected_len < sizeof(expected));
   TEST_ASSERT_EQUAL_STRING_MESSAGE(expected, static_responseBody(buf), label);
 }
@@ -3875,10 +3887,16 @@ static void static_assertMcpRateLimitedBody(const char* buf, const char* id, boo
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, static_countResponses(buf), label);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(buf, "HTTP/1.1 429 Too Many Requests\r\n"), label);
   unsigned int retry_after = static_retryAfterOf(buf);
-  char expected[320];
+  char message[160];
+  if (has_upgrade_url)
+    snprintf(message, sizeof(message), "rate limit exceeded: retry in %u:%02u (%u seconds), or buy a Pro key at https://api.contrastcyber.com/pricing",
+             retry_after / 60, retry_after % 60, retry_after);
+  else
+    snprintf(message, sizeof(message), "rate limit exceeded: retry in %u seconds", retry_after);
+  char expected[448];
   int  expected_len = snprintf(expected, sizeof(expected),
-                               R"({"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"rate limit exceeded: retry in %u seconds","data":{"retry_after_seconds":%u%s}}})",
-                               id, retry_after, retry_after, has_upgrade_url ? R"(,"upgrade_url":"https://api.contrastcyber.com/pricing")" : "");
+                               R"({"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"%s","data":{"retry_after_seconds":%u%s}}})",
+                               id, message, retry_after, has_upgrade_url ? R"(,"upgrade_url":"https://api.contrastcyber.com/pricing")" : "");
   TEST_ASSERT_TRUE(expected_len > 0 && (size_t)expected_len < sizeof(expected));
   TEST_ASSERT_EQUAL_STRING_MESSAGE(expected, static_responseBody(buf), label);
 }
@@ -4033,17 +4051,16 @@ void test_mcp_keyed_paid_request_without_db_is_a_jsonrpc_500(void)
 
 void test_rest_and_mcp_refusals_send_one_message(void)
 {
-  struct { const char* status; const char* key_header; RateLimitStatus_t limiter; DbApiKeyState_t key_state; const char* mcp_suffix; } cases[] = {
-    { "HTTP/1.1 401", "X-API-Key: contrastapi_0000\r\n", RATELIMIT_ALLOW, DB_API_KEY_UNKNOWN,  ""                      },
-    { "HTTP/1.1 401", "X-API-Key: " VALID_KEY "\r\n",     RATELIMIT_ALLOW, DB_API_KEY_INACTIVE, ""                      },
-    { "HTTP/1.1 429", "",                                 RATELIMIT_DENY,  DB_API_KEY_UNKNOWN,  ": retry in 0 seconds"  },
-    { "HTTP/1.1 500", "",                                 RATELIMIT_ERROR, DB_API_KEY_UNKNOWN,  ""                      },
+  struct { const char* status; const char* key_header; RateLimitStatus_t limiter; DbApiKeyState_t key_state; } cases[] = {
+    { "HTTP/1.1 401", "X-API-Key: contrastapi_0000\r\n", RATELIMIT_ALLOW, DB_API_KEY_UNKNOWN },
+    { "HTTP/1.1 401", "X-API-Key: " VALID_KEY "\r\n",     RATELIMIT_ALLOW, DB_API_KEY_INACTIVE },
+    { "HTTP/1.1 429", "",                                 RATELIMIT_DENY,  DB_API_KEY_UNKNOWN },
+    { "HTTP/1.1 500", "",                                 RATELIMIT_ERROR, DB_API_KEY_UNKNOWN },
   };
   char req[512];
   char buf[RESP_BUF];
   char rest_message[128];
   char mcp_message[128];
-  char expected_mcp_message[160];
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
   {
     g_stub_credit_budget_status = cases[i].limiter;
@@ -4062,8 +4079,7 @@ void test_rest_and_mcp_refusals_send_one_message(void)
     static_errorMessageOf(buf, mcp_message, sizeof(mcp_message));
 
     TEST_ASSERT_TRUE_MESSAGE(rest_message[0] != '\0', cases[i].status);
-    snprintf(expected_mcp_message, sizeof(expected_mcp_message), "%s%s", rest_message, cases[i].mcp_suffix);
-    TEST_ASSERT_EQUAL_STRING_MESSAGE(expected_mcp_message, mcp_message, cases[i].status);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(rest_message, mcp_message, cases[i].status);
   }
 }
 
@@ -4542,7 +4558,8 @@ void test_dns_lookup_is_one_upstream_thread_while_it_asks_the_resolver(void)
   R"("mx":[{"priority":10,"host":"mail.example.com"}],"ns":["a.iana-servers.net","b.iana-servers.net"],)" \
   R"("txt":["v=spf1 -all","google-site-verification=abc"],"total_txt_records":2,"cname":[],)" \
   R"("soa":{"mname":"ns.icann.org","rname":"noc.dns.icann.org","serial":2024081450},"caa":null},)" \
-  R"("unavailable":{"caa":"timeout"},"non_public_addresses":["10.0.0.7"],)" \
+  R"("unavailable":{"caa":"timeout"},"applied_caa":{"available":false,"reason":"timeout"},)" \
+  R"("non_public_addresses":["10.0.0.7"],)" \
   R"("services":[{"name":"google-workspace","evidence":"google-site-verification"}],)" \
   R"("summary":"2 A, 2 NS, 1 MX, 2 TXT, 1 SOA records for example.com; 1 record type unavailable"})" "\n"
 
@@ -4564,12 +4581,12 @@ void test_dns_lookup_refused_domain_is_400(void)
 {
   g_stub_api_key_state = DB_API_KEY_ACTIVE;
   static const struct { const char* mp_path; const char* mp_body; } cases[] = {
-    { "/dns_lookup/localhost",        R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/dns_lookup/printer.local",    R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/dns_lookup/router.home.arpa", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/dns_lookup/1.2.3.4",          R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/dns_lookup/example.com.",     R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/dns_lookup/-a.example.com",   R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
+    { "/dns_lookup/localhost",        R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/dns_lookup/printer.local",    R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/dns_lookup/router.home.arpa", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/dns_lookup/1.2.3.4",          R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/dns_lookup/example.com.",     R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/dns_lookup/-a.example.com",   R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
     { "/dns_lookup/",                 R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
     { "/dns_lookup",                  R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
   };
@@ -4598,8 +4615,8 @@ void test_dns_lookup_failed_lookups_on_both_transports(void)
     const char*       mp_mcpBody;
   } cases[] = {
     { DNS_LOOKUP_NOT_FOUND, "HTTP/1.1 404 Not Found\r\n",
-      R"({"error":{"code":"not_found","message":"domain does not exist"}})" "\n",
-      R"({"jsonrpc":"2.0","id":46,"result":{"content":[{"type":"text","text":"domain does not exist"}],"isError":true}})" },
+      R"({"error":{"code":"not_found","message":"domain does not exist; whois_lookup tells whether it is registered"}})" "\n",
+      R"({"jsonrpc":"2.0","id":46,"result":{"content":[{"type":"text","text":"domain does not exist; whois_lookup tells whether it is registered"}],"isError":true}})" },
     { DNS_LOOKUP_NO_ANSWER, "HTTP/1.1 502 Bad Gateway\r\n",
       R"({"error":{"code":"upstream_unavailable","message":"upstream service unavailable"}})" "\n",
       R"({"jsonrpc":"2.0","id":46,"error":{"code":-32603,"message":"Internal error: upstream unavailable"}})" },
@@ -4607,8 +4624,8 @@ void test_dns_lookup_failed_lookups_on_both_transports(void)
       R"({"error":{"code":"internal_error","message":"internal server error"}})" "\n",
       R"({"jsonrpc":"2.0","id":46,"error":{"code":-32603,"message":"Internal error"}})" },
     { DNS_LOOKUP_INVALID_NAME, "HTTP/1.1 400 Bad Request\r\n",
-      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n",
-      R"({"jsonrpc":"2.0","id":46,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})" },
+      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n",
+      R"({"jsonrpc":"2.0","id":46,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})" },
   };
   g_stub_api_key_state = DB_API_KEY_ACTIVE;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
@@ -4635,6 +4652,35 @@ void test_dns_lookup_failed_lookups_on_both_transports(void)
     TEST_ASSERT_EQUAL_INT(2, g_stub_DNSLOOKUP_call_count);
     TEST_ASSERT_EQUAL_INT(2, g_stub_DNSLOOKUP_free_count);
   }
+}
+
+void test_dns_lookup_writes_the_applied_caa_the_lookup_gives(void)
+{
+  static const struct {
+    DnsAnswerStatus_t m_answerStatus;
+    const char*       mp_appliedCaa;
+  } cases[] = {
+    { DNS_ANSWER_OK,           R"("unavailable":{"caa":"timeout"},"applied_caa":{"available":true,"record_name":null,"records":null},)" },
+    { DNS_ANSWER_SERVER_ERROR, R"("unavailable":{"caa":"timeout"},"applied_caa":{"available":false,"reason":"server_error"},)" },
+  };
+  g_stub_api_key_state = DB_API_KEY_ACTIVE;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+  {
+    g_stub_CAACLIMB_answer_status = cases[i].m_answerStatus;
+    g_stub_CAACLIMB_free_count    = 0;
+    char buf[RESP_BUF];
+    static_callRequestHandle("GET /dns_lookup/example.com HTTP/1.1\r\nX-API-Key: " VALID_KEY "\r\n\r\n", buf, sizeof(buf));
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(buf, "HTTP/1.1 200 OK\r\n"), buf);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(buf, cases[i].mp_appliedCaa), buf);
+    TEST_ASSERT_EQUAL_INT(1, g_stub_CAACLIMB_free_count);
+  }
+
+  g_stub_DNSLOOKUP_status    = DNS_LOOKUP_NOT_FOUND;
+  g_stub_CAACLIMB_free_count = 0;
+  char buf[RESP_BUF];
+  static_callRequestHandle("GET /dns_lookup/example.com HTTP/1.1\r\nX-API-Key: " VALID_KEY "\r\n\r\n", buf, sizeof(buf));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(buf, "HTTP/1.1 404 Not Found\r\n"), buf);
+  TEST_ASSERT_EQUAL_INT(1, g_stub_CAACLIMB_free_count);
 }
 
 void test_dns_takeover_check_is_one_upstream_thread_while_it_asks_the_resolver(void)
@@ -4680,9 +4726,9 @@ void test_dns_takeover_check_refused_domain_is_400(void)
 {
   g_stub_api_key_state = DB_API_KEY_ACTIVE;
   static const struct { const char* mp_path; const char* mp_body; } cases[] = {
-    { "/dns_takeover_check/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/dns_takeover_check/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/dns_takeover_check/example.com.",  R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
+    { "/dns_takeover_check/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/dns_takeover_check/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/dns_takeover_check/example.com.",  R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
     { "/dns_takeover_check/",              R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
     { "/dns_takeover_check",               R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
   };
@@ -4720,8 +4766,8 @@ void test_dns_takeover_check_failed_checks_on_both_transports(void)
       R"({"error":{"code":"internal_error","message":"internal server error"}})" "\n",
       R"({"jsonrpc":"2.0","id":48,"error":{"code":-32603,"message":"Internal error"}})" },
     { DNS_LOOKUP_INVALID_NAME, "HTTP/1.1 400 Bad Request\r\n",
-      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n",
-      R"({"jsonrpc":"2.0","id":48,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})" },
+      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n",
+      R"({"jsonrpc":"2.0","id":48,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})" },
   };
   g_stub_api_key_state = DB_API_KEY_ACTIVE;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
@@ -4810,8 +4856,8 @@ void test_email_auth_check_refused_values_are_400(void)
   static const char* const selector_body =
     R"({"error":{"code":"bad_request","message":"dkim_selector must be labels of 1 to 63 letters, digits and hyphens, with dots between them, such as google. A label must not start or end with a hyphen."}})" "\n";
   const struct { const char* mp_path; const char* mp_body; } cases[] = {
-    { "/email_auth_check/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/email_auth_check/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
+    { "/email_auth_check/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/email_auth_check/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
     { "/email_auth_check/",              R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
     { "/email_auth_check/example.com?dkim_selector=a_b", selector_body },
     { "/email_auth_check/example.com?dkim_selector=",    selector_body },
@@ -4842,8 +4888,8 @@ void test_email_auth_check_failed_checks_on_both_transports(void)
     const char*       mp_mcpBody;
   } cases[] = {
     { DNS_LOOKUP_NOT_FOUND, "HTTP/1.1 404 Not Found\r\n",
-      R"({"error":{"code":"not_found","message":"domain does not exist"}})" "\n",
-      R"({"jsonrpc":"2.0","id":50,"result":{"content":[{"type":"text","text":"domain does not exist"}],"isError":true}})" },
+      R"({"error":{"code":"not_found","message":"domain does not exist; whois_lookup tells whether it is registered"}})" "\n",
+      R"({"jsonrpc":"2.0","id":50,"result":{"content":[{"type":"text","text":"domain does not exist; whois_lookup tells whether it is registered"}],"isError":true}})" },
     { DNS_LOOKUP_NO_ANSWER, "HTTP/1.1 502 Bad Gateway\r\n",
       R"({"error":{"code":"upstream_unavailable","message":"upstream service unavailable"}})" "\n",
       R"({"jsonrpc":"2.0","id":50,"error":{"code":-32603,"message":"Internal error: upstream unavailable"}})" },
@@ -4884,7 +4930,7 @@ void test_email_auth_check_failed_checks_on_both_transports(void)
   char buf[RESP_BUF];
   static_callRequestHandle("GET /email_auth_check/example.com HTTP/1.1\r\nX-API-Key: " VALID_KEY "\r\n\r\n", buf, sizeof(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 400 Bad Request\r\n"));
-  TEST_ASSERT_EQUAL_STRING(R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n", static_responseBody(buf));
+  TEST_ASSERT_EQUAL_STRING(R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n", static_responseBody(buf));
 }
 
 void test_ssl_check_is_one_upstream_thread_while_it_probes_the_host(void)
@@ -5120,10 +5166,10 @@ void test_ssl_check_refused_domain_is_400(void)
 {
   g_stub_api_key_state = DB_API_KEY_ACTIVE;
   static const struct { const char* mp_path; const char* mp_body; } cases[] = {
-    { "/ssl_check/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/ssl_check/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/ssl_check/2001:db8::1",   R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/ssl_check/example.com.",  R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
+    { "/ssl_check/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/ssl_check/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/ssl_check/2001:db8::1",   R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/ssl_check/example.com.",  R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
     { "/ssl_check/",              R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
     { "/ssl_check",               R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
   };
@@ -5155,7 +5201,7 @@ void test_ssl_check_failed_probes_on_both_transports(void)
     const char*              mp_mcpError;
   } cases[] = {
     { TLSPROBE_INVALID_NAME, TLSPROBE_HANDSHAKE_ERROR_NONE, "HTTP/1.1 400 Bad Request\r\n",
-      "bad_request", "Provide a public domain name, such as example.com.", NULL },
+      "bad_request", "Provide a public domain name, such as example.com. For an IP address, call ip_lookup.", NULL },
     { TLSPROBE_ADDRESS_NOT_GLOBALLY_REACHABLE, TLSPROBE_HANDSHAKE_ERROR_NONE, "HTTP/1.1 400 Bad Request\r\n",
       "bad_request", "hostname has no globally reachable address", NULL },
     { TLSPROBE_NAME_NOT_FOUND, TLSPROBE_HANDSHAKE_ERROR_NONE, "HTTP/1.1 404 Not Found\r\n",
@@ -5594,9 +5640,9 @@ void test_headers_check_refused_values_are_400(void)
 {
   g_stub_api_key_state = DB_API_KEY_ACTIVE;
   static const struct { const char* mp_path; const char* mp_body; } cases[] = {
-    { "/headers_check/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/headers_check/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/headers_check/example.com.",  R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
+    { "/headers_check/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/headers_check/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/headers_check/example.com.",  R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
     { "/headers_check/",              R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
     { "/headers_check",               R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
     { "/headers_check/example.com?include_full_header_values=yes", R"({"error":{"code":"bad_request","message":"include_full_header_values must be true or false"}})" "\n" },
@@ -5634,7 +5680,7 @@ void test_headers_check_failed_fetches_on_both_transports(void)
     { HTTP_ERROR_CONNECT, "HTTP/1.1 504 Gateway Timeout\r\n", "target_unreachable",
       "no address of the site took a connection on port 443", NULL },
     { HTTP_ERROR_TLS, "HTTP/1.1 504 Gateway Timeout\r\n", "target_unreachable",
-      "the TLS handshake with the site failed, or its certificate did not verify; /ssl_check shows why", NULL },
+      "the TLS handshake with the site failed, or its certificate did not verify; call ssl_check to see why", NULL },
     { HTTP_ERROR_BODY_TOO_LARGE, "HTTP/1.1 502 Bad Gateway\r\n", "upstream_unavailable",
       "upstream service unavailable", R"({"code":-32603,"message":"Internal error: upstream unavailable"})" },
     { HTTP_ERROR_BLOCKED, "HTTP/1.1 400 Bad Request\r\n", "bad_request",
@@ -5816,9 +5862,9 @@ void test_whois_lookup_refused_domain_is_400(void)
 {
   g_stub_api_key_state = DB_API_KEY_ACTIVE;
   static const struct { const char* mp_path; const char* mp_body; } cases[] = {
-    { "/whois_lookup/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/whois_lookup/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
-    { "/whois_lookup/example.com.",  R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n" },
+    { "/whois_lookup/printer.local", R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/whois_lookup/10.0.0.1",      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
+    { "/whois_lookup/example.com.",  R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n" },
     { "/whois_lookup/co.uk",         R"({"error":{"code":"bad_request","message":"domain is a public suffix, such as co.uk; name a domain registered under it"}})" "\n" },
     { "/whois_lookup/CO.UK",         R"({"error":{"code":"bad_request","message":"domain is a public suffix, such as co.uk; name a domain registered under it"}})" "\n" },
     { "/whois_lookup/",              R"({"error":{"code":"bad_request","message":"domain is required"}})" "\n" },
@@ -5869,8 +5915,8 @@ void test_whois_lookup_unavailable_and_failed_answers_on_both_transports(void)
       R"({"error":{"code":"upstream_unavailable","message":"upstream service unavailable"}})" "\n",
       R"({"jsonrpc":"2.0","id":54,"error":{"code":-32603,"message":"Internal error: upstream unavailable"}})", 1, 1 },
     { true, THROTTLE_CHARGED, RDAP_INVALID_NAME, "HTTP/1.1 400 Bad Request\r\n",
-      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com."}})" "\n",
-      R"({"jsonrpc":"2.0","id":54,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})", 1, 1 },
+      R"({"error":{"code":"bad_request","message":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}})" "\n",
+      R"({"jsonrpc":"2.0","id":54,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})", 1, 1 },
   };
   g_stub_api_key_state                = DB_API_KEY_ACTIVE;
   g_stub_THROTTLE_retry_after_seconds = 17;
@@ -6295,7 +6341,7 @@ void test_ip_lookup_refused_values_are_400(void)
   g_stub_api_key_state   = DB_API_KEY_ACTIVE;
   g_stub_IPLOOKUP_status = DB_OK;
   static const char* const refusal_body =
-    R"({"error":{"code":"bad_request","message":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888."}})" "\n";
+    R"({"error":{"code":"bad_request","message":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. For a domain, call dns_lookup."}})" "\n";
   static const char* const encoding_body = R"({"error":{"code":"bad_request","message":"ip_address is not valid percent-encoding"}})" "\n";
   static char too_long_path[64];
   int written = snprintf(too_long_path, sizeof(too_long_path), "/ip_lookup/%0*d", INET6_ADDRSTRLEN, 0);
@@ -6348,7 +6394,7 @@ void test_ip_lookup_mcp_argument_is_not_percent_decoded(void)
 
   TEST_ASSERT_EQUAL_INT(1, static_countResponses(buf));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(static_responseBody(buf),
-                                      R"("text":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888."}],"isError":true)"), buf);
+                                      R"("text":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. For a domain, call dns_lookup."}],"isError":true)"), buf);
   TEST_ASSERT_EQUAL_INT(0, g_stub_IPLOOKUP_call_count);
   TEST_ASSERT_EQUAL_INT(0, g_stub_PTR_call_count);
 }
@@ -7110,7 +7156,7 @@ void test_CVERISKSCORE_db_not_found_404(void)
   char buf[RESP_BUF];
   static_callRequestHandle(req, buf, sizeof(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 404 Not Found\r\n"));
-  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"error":{"code":"not_found","message":"CVE not found"}})"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"error":{"code":"not_found","message":"CVE not found; cve_lookup tells whether CVE.org has published, reserved or rejected it"}})"));
 }
 
 void test_CVERISKSCORE_db_error_500(void)
@@ -8452,11 +8498,11 @@ void test_path_id_refusals_answer_before_the_db(void)
   g_stub_CVERISKSCORE_status = DB_OK;
 
   static const struct { const char* mp_request; const char* mp_status; const char* mp_body; } cases[] = {
-    { "GET /cve_lookup/not-a-cve?include_ghsa=x HTTP/1.1\r\nHost: localhost\r\n\r\n",    "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"invalid_cve_id","message":"CVE ID must be CVE-YYYY-NNNN[N...]"}})" },
+    { "GET /cve_lookup/not-a-cve?include_ghsa=x HTTP/1.1\r\nHost: localhost\r\n\r\n",    "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"invalid_cve_id","message":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."}})" },
     { "GET /cve_lookup/?include_ghsa=x HTTP/1.1\r\nHost: localhost\r\n\r\n",             "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"bad_request","message":"missing CVE ID"}})" },
-    { "GET /kev_lookup/not-a-cve HTTP/1.1\r\nHost: localhost\r\n\r\n",           "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"invalid_cve_id","message":"CVE ID must be CVE-YYYY-NNNN[N...]"}})" },
+    { "GET /kev_lookup/not-a-cve HTTP/1.1\r\nHost: localhost\r\n\r\n",           "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"invalid_cve_id","message":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."}})" },
     { "GET /kev_lookup/ HTTP/1.1\r\nHost: localhost\r\n\r\n",                    "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"bad_request","message":"missing CVE ID"}})" },
-    { "GET /cve_risk_score/not-a-cve HTTP/1.1\r\nHost: localhost\r\n\r\n",       "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"invalid_cve_id","message":"CVE ID must be CVE-YYYY-NNNN[N...]"}})" },
+    { "GET /cve_risk_score/not-a-cve HTTP/1.1\r\nHost: localhost\r\n\r\n",       "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"invalid_cve_id","message":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."}})" },
     { "GET /cve_risk_score/ HTTP/1.1\r\nHost: localhost\r\n\r\n",                "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"bad_request","message":"missing CVE ID"}})" },
     { "GET /cwe_lookup/not-a-cwe HTTP/1.1\r\nHost: localhost\r\n\r\n",           "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"invalid_cwe_id","message":"CWE ID must be CWE-N"}})" },
     { "GET /cwe_lookup/ HTTP/1.1\r\nHost: localhost\r\n\r\n",                    "HTTP/1.1 400 Bad Request\r\n", R"({"error":{"code":"bad_request","message":"missing CWE ID"}})" },
@@ -10742,6 +10788,56 @@ void test_llms_lists_every_tool_once_and_no_other(void)
   for (int i = 0; i < endpoint_count; i++)
     TEST_ASSERT_EQUAL_INT_MESSAGE(endpoints[i].mp_mcpToolName != NULL ? 1 : 0, seen[i], endpoints[i].mp_httpPath);
   free(llms);
+}
+
+void test_x402_manifest_lists_every_payable_row_once(void)
+{
+  TEST_ASSERT_TRUE(endpoint_count <= PAGE_LIST_ROW_MAX);
+  char* manifest = static_pageText("/.well-known/x402");
+  const char* url_key = "\"url\": \"";
+  const char* method_key = "\"method\": \"";
+  const char* origin = PRICING_API_BASE_URL "/";
+  int seen[PAGE_LIST_ROW_MAX] = { 0 };
+  for (const char* cursor = manifest; (cursor = strstr(cursor, url_key)) != NULL; )
+  {
+    cursor += strlen(url_key);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, strncmp(cursor, origin, strlen(origin)), cursor);
+    const char* path = cursor + strlen(PRICING_API_BASE_URL);
+    size_t path_len = strcspn(path, "?\"");
+    int row = -1;
+    for (int i = 0; i < endpoint_count && row < 0; i++)
+    {
+      const char* row_path = endpoints[i].mp_httpPath;
+      size_t row_len = strlen(row_path);
+      if (strncmp(path, row_path, row_len) != 0)
+        continue;
+      if (endpoints[i].m_hasPathSegment)
+      {
+        if (path_len > row_len && memchr(path + row_len, '/', path_len - row_len) == NULL)
+          row = i;
+      }
+      else if (path_len == row_len)
+        row = i;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(row >= 0, cursor);
+    TEST_ASSERT_TRUE_MESSAGE(endpoints[row].m_isPayable, endpoints[row].mp_httpPath);
+    seen[row]++;
+
+    const char* row_method = endpoints[row].ma_allowedMethods[0];
+    if (strcmp(row_method, "POST") == 0)
+      TEST_ASSERT_EQUAL_CHAR_MESSAGE('"', path[path_len], cursor);
+    cursor = path + strcspn(path, "\"");
+    const char* method = strstr(cursor, method_key);
+    const char* next_url = strstr(cursor, url_key);
+    TEST_ASSERT_NOT_NULL_MESSAGE(method, endpoints[row].mp_httpPath);
+    TEST_ASSERT_TRUE_MESSAGE(next_url == NULL || method < next_url, endpoints[row].mp_httpPath);
+    method += strlen(method_key);
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen(row_method), strcspn(method, "\""), endpoints[row].mp_httpPath);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, strncmp(method, row_method, strlen(row_method)), endpoints[row].mp_httpPath);
+  }
+  for (int i = 0; i < endpoint_count; i++)
+    TEST_ASSERT_EQUAL_INT_MESSAGE(endpoints[i].m_isPayable ? 1 : 0, seen[i], endpoints[i].mp_httpPath);
+  free(manifest);
 }
 
 void test_docs_mcp_tool_table_names_every_tool(void)
@@ -14147,7 +14243,8 @@ void test_docs_watchlist_edit_refusals_match_the_server(void)
     { R"({"action":"add","endpoint":"cve_search"})",                               true,  1, 0 },
     { R"({"action":"add","endpoint":"cve_search","min_epss":0.1505})",             true,  1, 0 },
     { R"({"action":"add","endpoint":"ip_lookup"})",                                true,  1, 1 },
-    { R"({"action":"add","endpoint":"ip_lookup","ip_address":"10.0.0.1"})",        true,  3, 3 },
+    { R"({"action":"add","endpoint":"ip_lookup","ip_address":"10.0.0.1"})",        true,  1, 1 },
+    { R"({"action":"add","endpoint":"dns_lookup","domain":"8.8.8.8"})",            true,  1, 1 },
     { R"({"action":"add","endpoint":"product_exposure","vendor":"nodejs"})",       true,  1, 0 },
     { R"({"action":"adx","endpoint":"cve_lookup","cve_id":"CVE-2021-44228"})",    true,  1, 0 },
     { R"({"clear":false})",                                                        true,  1, 0 },
@@ -15436,7 +15533,7 @@ void test_api_key_claim_refuses_an_order_id_that_is_not_a_uuid(void)
 
 void test_registration_gate_test_count(void)
 {
-  int expected_test_count = 893;
+  int expected_test_count = 895;
   TEST_ASSERT_EQUAL_INT_MESSAGE(expected_test_count, (int)Unity.NumberOfTests,
     "RUN_TEST list and test definitions have drifted apart - a test may be unregistered");
 }
@@ -15704,7 +15801,7 @@ void test_rest_and_mcp_send_one_not_found_text(void)
     char path[64];
     written = snprintf(path, sizeof(path), "%s%s", endpoint->mp_httpPath, id);
     TEST_ASSERT_TRUE(written > 0 && (size_t)written < sizeof(path));
-    char rest_body[128];
+    char rest_body[256];
     written = snprintf(rest_body, sizeof(rest_body), R"({"error":{"code":"not_found","message":"%s"}})", endpoint->mp_notFoundMessage);
     TEST_ASSERT_TRUE(written > 0 && (size_t)written < sizeof(rest_body));
     char buf[RESP_BUF];
@@ -15717,7 +15814,7 @@ void test_rest_and_mcp_send_one_not_found_text(void)
     char value[48];
     written = snprintf(value, sizeof(value), R"("%s")", id);
     TEST_ASSERT_TRUE(written > 0 && (size_t)written < sizeof(value));
-    char needle[128];
+    char needle[256];
     written = snprintf(needle, sizeof(needle), R"("text":"%s"}],"isError":true)", endpoint->mp_notFoundMessage);
     TEST_ASSERT_TRUE(written > 0 && (size_t)written < sizeof(needle));
     char* answer = static_mcpToolCall(endpoint->mp_mcpToolName, spec->mp_name, value);
@@ -16380,7 +16477,8 @@ static const char* const PACKAGECHECKBULK_OPTIONAL_MEMBERS[] = {
 };
 static const char* const DNSLOOKUP_OPTIONAL_MEMBERS[] = {
   "unavailable.a", "unavailable.aaaa", "unavailable.mx", "unavailable.ns", "unavailable.txt",
-  "unavailable.cname", "unavailable.soa", "unavailable.caa", "credits.remaining",
+  "unavailable.cname", "unavailable.soa", "unavailable.caa", "applied_caa.reason",
+  "applied_caa.record_name", "applied_caa.records", "credits.remaining",
 };
 static const char* const EMAILADDRESSCHECK_OPTIONAL_MEMBERS[] = {
   "unavailable.disposable_listed_domain", "credits.remaining",
@@ -18409,9 +18507,10 @@ static DnsCaaRecord_t  DNSLOOKUP_BRANCH_CAA[]     = {
 static const DnsRecordText_t* DNSLOOKUP_BRANCH_NON_PUBLIC[] = { &DNSLOOKUP_BRANCH_A[1] };
 static const DnsTxtService_t  DNSLOOKUP_BRANCH_GOOGLE       = { "google-workspace", "google-site-verification" };
 
-static void static_DNSLOOKUPFillAnsweredRecord(DNSLOOKUPRecord_t* record)
+static void static_DNSLOOKUPFillAnsweredRecord(DNSLOOKUPRecord_t* record, DnsAppliedCaaRecordSet_t* applied_caa)
 {
   memset(record, 0, sizeof(*record));
+  memset(applied_caa, 0, sizeof(*applied_caa));
   snprintf(record->ma_domain, sizeof(record->ma_domain), "%s", "example.com");
   DnsAnswer_t* answers = record->ma_answers;
   answers[DNS_RECORD_TYPE_A].mp_texts         = DNSLOOKUP_BRANCH_A;
@@ -18428,13 +18527,16 @@ static void static_DNSLOOKUPFillAnsweredRecord(DNSLOOKUPRecord_t* record)
   answers[DNS_RECORD_TYPE_SOA].m_recordCount  = 1;
   answers[DNS_RECORD_TYPE_CAA].mp_caaRecords  = DNSLOOKUP_BRANCH_CAA;
   answers[DNS_RECORD_TYPE_CAA].m_recordCount  = (int)(sizeof(DNSLOOKUP_BRANCH_CAA) / sizeof(DNSLOOKUP_BRANCH_CAA[0]));
+  applied_caa->m_status           = DNS_APPLIED_CAA_RECORD_SET_KNOWN;
+  applied_caa->mp_answer          = &answers[DNS_RECORD_TYPE_CAA];
+  applied_caa->mp_domain          = record->ma_domain;
   record->mp_nonPublicAddresses   = DNSLOOKUP_BRANCH_NON_PUBLIC;
   record->m_nonPublicAddressCount = 1;
   record->ma_services[0]          = &DNSLOOKUP_BRANCH_GOOGLE;
   record->m_serviceCount          = 1;
 }
 
-static void static_DNSLOOKUPBranchOnlyCnameAnswered(DNSLOOKUPRecord_t* record)
+static void static_DNSLOOKUPBranchOnlyCnameAnswered(DNSLOOKUPRecord_t* record, DnsAppliedCaaRecordSet_t* applied_caa)
 {
   static const DnsAnswerStatus_t STATUSES[DNS_LOOKUP_DOMAIN_RECORD_TYPE_COUNT] = {
     DNS_ANSWER_SERVER_ERROR, DNS_ANSWER_TRUNCATED, DNS_ANSWER_MALFORMED, DNS_ANSWER_TIMEOUT,
@@ -18447,21 +18549,28 @@ static void static_DNSLOOKUPBranchOnlyCnameAnswered(DNSLOOKUPRecord_t* record)
   }
   record->ma_answers[DNS_RECORD_TYPE_CNAME].mp_texts      = DNSLOOKUP_BRANCH_CNAME;
   record->ma_answers[DNS_RECORD_TYPE_CNAME].m_recordCount = 1;
+  applied_caa->m_status             = DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED;
+  applied_caa->m_failedAnswerStatus = DNS_ANSWER_NOT_PUBLIC_NAME;
+  applied_caa->mp_answer            = NULL;
+  applied_caa->mp_domain            = NULL;
   record->m_nonPublicAddressCount = 0;
   record->m_serviceCount          = 0;
 }
 
-static void static_DNSLOOKUPBranchNxdomainBesideEmpty(DNSLOOKUPRecord_t* record)
+static void static_DNSLOOKUPBranchNxdomainBesideEmpty(DNSLOOKUPRecord_t* record, DnsAppliedCaaRecordSet_t* applied_caa)
 {
   for (int type = 0; type < DNS_LOOKUP_DOMAIN_RECORD_TYPE_COUNT; type++)
     memset(&record->ma_answers[type], 0, sizeof(record->ma_answers[type]));
   record->ma_answers[DNS_RECORD_TYPE_CNAME].m_status = DNS_ANSWER_NXDOMAIN;
+  applied_caa->mp_answer          = NULL;
+  applied_caa->mp_domain          = NULL;
   record->m_nonPublicAddressCount = 0;
   record->m_serviceCount          = 0;
 }
 
-static void static_DNSLOOKUPBranchNulTxt(DNSLOOKUPRecord_t* record)
+static void static_DNSLOOKUPBranchNulTxt(DNSLOOKUPRecord_t* record, DnsAppliedCaaRecordSet_t* applied_caa)
 {
+  (void)applied_caa;
   record->ma_answers[DNS_RECORD_TYPE_TXT].mp_texts      = DNSLOOKUP_BRANCH_NUL_TXT;
   record->ma_answers[DNS_RECORD_TYPE_TXT].m_recordCount = 1;
   record->m_serviceCount = 0;
@@ -18472,7 +18581,7 @@ void test_mcp_DNSLOOKUP_every_branch_conforms(void)
   static_resetSeenTypes();
   static const struct {
     const char* mp_label;
-    void      (*m_change)(DNSLOOKUPRecord_t* record);
+    void      (*m_change)(DNSLOOKUPRecord_t* record, DnsAppliedCaaRecordSet_t* applied_caa);
     const char* mp_marker;
     const char* mp_itemMarker;
   } branches[] = {
@@ -18482,22 +18591,27 @@ void test_mcp_DNSLOOKUP_every_branch_conforms(void)
       R"("summary":"2 A, 1 AAAA, 2 NS, 1 MX, 2 TXT, 1 SOA, 2 CAA records for example.com"})" },
     { "only cname answered", static_DNSLOOKUPBranchOnlyCnameAnswered,
       R"("records":{"a":null,"aaaa":null,"mx":null,"ns":null,"txt":null,"total_txt_records":null,"cname":["example.net"],"soa":null,"caa":null},)",
-      R"("unavailable":{"a":"server_error","aaaa":"truncated","mx":"malformed_answer","ns":"timeout","txt":"timeout","soa":"server_error","caa":"not_public_name"},)" },
+      R"("unavailable":{"a":"server_error","aaaa":"truncated","mx":"malformed_answer","ns":"timeout","txt":"timeout","soa":"server_error","caa":"not_public_name"},)"
+      R"("applied_caa":{"available":false,"reason":"not_public_name"},)" },
     { "nxdomain beside empty answers", static_DNSLOOKUPBranchNxdomainBesideEmpty,
-      R"("records":{"a":[],"aaaa":[],"mx":[],"ns":[],"txt":[],"total_txt_records":0,"cname":null,"soa":null,"caa":[]},"unavailable":{"cname":"nxdomain"},)",
+      R"("records":{"a":[],"aaaa":[],"mx":[],"ns":[],"txt":[],"total_txt_records":0,"cname":null,"soa":null,"caa":[]},"unavailable":{"cname":"nxdomain"},)"
+      R"("applied_caa":{"available":true,"record_name":null,"records":null},)",
       R"("summary":"No records for example.com; 1 record type unavailable"})" },
     { "txt with a NUL byte", static_DNSLOOKUPBranchNulTxt,
       R"("txt":["v=spf1\u0000 -all"],"total_txt_records":1,)",
-      R"("unavailable":{},"non_public_addresses":["10.0.0.7"],"services":[],)" },
+      R"("unavailable":{},"applied_caa":{"available":true,"record_name":"example.com",)"
+      R"("records":[{"flags":0,"tag":"issue","value":"letsencrypt.org"},{"flags":128,"tag":"iodef","value":"mailto:security@example.com"}]},)"
+      R"("non_public_addresses":["10.0.0.7"],"services":[],)" },
   };
   for (size_t i = 0; i < sizeof(branches) / sizeof(branches[0]); i++)
   {
-    DNSLOOKUPRecord_t record;
-    static_DNSLOOKUPFillAnsweredRecord(&record);
+    DNSLOOKUPRecord_t        record;
+    DnsAppliedCaaRecordSet_t applied_caa;
+    static_DNSLOOKUPFillAnsweredRecord(&record, &applied_caa);
     if (branches[i].m_change != NULL)
-      branches[i].m_change(&record);
+      branches[i].m_change(&record, &applied_caa);
     JsonBuf_t* json_buf = static_newBodyBuf();
-    serialize_DNSLOOKUP_response(&record, json_buf);
+    serialize_DNSLOOKUP_response(&record, &applied_caa, json_buf);
     static_assertBodyConforms("dns_lookup", static_finishBody(json_buf), branches[i].mp_marker, branches[i].mp_itemMarker, branches[i].mp_label);
   }
   static_assertToolDeclaresOnlySeenTypes("dns_lookup");
@@ -21294,7 +21408,7 @@ void test_rest_and_mcp_answer_the_listed_inputs_alike(void)
     { "cve_lookup_bulk", "/cve_lookup_bulk", too_large,                              too_large,                                    "body too large",                                      "arguments too large",                       true,  1 },
     { "cve_lookup_bulk", "/cve_lookup_bulk", longest,                                longest,                                      NULL,                                                  NULL,                                        false, 1 },
     { "cve_triage_bulk", "/cve_triage_bulk", R"({"cve_ids":["CVE-2021-44228"],"x":1})", R"({"cve_ids":["CVE-2021-44228"],"x":1})", "unknown body parameter; the body takes only cve_ids", "unknown argument; this tool takes cve_ids", true,  1 },
-    { "cve_lookup",      "/cve_lookup/not-a-cve?include_ghsa=true",       NULL,              R"({"cve_id":"not-a-cve","include_ghsa":true})",      "CVE ID must be CVE-YYYY-NNNN[N...]",                  NULL,                                        false, 1 },
+    { "cve_lookup",      "/cve_lookup/not-a-cve?include_ghsa=true",       NULL,              R"({"cve_id":"not-a-cve","include_ghsa":true})",      "CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search.",                  NULL,                                        false, 1 },
     { "cve_lookup",      "/cve_lookup/?include_ghsa=true",                NULL,              R"({"include_ghsa":true})",                           "missing CVE ID",                                      NULL,                                        true,  1 },
     { "cve_lookup",      "/cve_lookup/CVE-2021-44228?include_ghsa=%74rue", NULL,             R"({"cve_id":"CVE-2021-44228","include_ghsa":true})", NULL,                                                  NULL,                                        false, 1 },
     { "cve_search",      "/cve_search?vendor=a&vendor=b",         NULL,              R"({"vendor":"a","vendor":"b"})",             "vendor appears more than once",                       NULL,                                        true,  1 },
@@ -21977,9 +22091,9 @@ void test_watchlist_ip_items_answer_the_same_on_both_transports(void)
   TEST_ASSERT_EQUAL_INT(dns_call_count, g_stub_ASKQUESTIONS_call_count);
 
   static const struct { const char* mp_object; const char* mp_message; } refused[] = {
-    { R"({"action":"add","endpoint":"ip_lookup","ip_address":"1.2.3.0/24"})",                   "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888." },
-    { R"({"action":"add","endpoint":"ip_lookup","ip_address":"10.0.0.1"})",                     "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888." },
-    { R"({"action":"remove","endpoint":"ip_lookup","ip_address":"fe80::1"})",                   "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888." },
+    { R"({"action":"add","endpoint":"ip_lookup","ip_address":"1.2.3.0/24"})",                   "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. A domain goes in domain." },
+    { R"({"action":"add","endpoint":"ip_lookup","ip_address":"10.0.0.1"})",                     "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. A domain goes in domain." },
+    { R"({"action":"remove","endpoint":"ip_lookup","ip_address":"fe80::1"})",                   "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. A domain goes in domain." },
     { R"({"action":"add","endpoint":"ip_lookup"})",                                             "ip_lookup items take exactly one ip_address" },
     { R"({"action":"add","endpoint":"ip_lookup","ip_address":"8.8.8.8","cve_id":"CVE-2021-44228"})", "ip_lookup items take exactly one ip_address" },
     { R"({"action":"add","endpoint":"cve_lookup","cve_id":"CVE-2021-44228","ip_address":"8.8.8.8"})", "cve_lookup, kev_lookup and cve_exploit items take exactly one cve_id" },
@@ -26469,8 +26583,10 @@ void test_CVELOOKUP_usage_line_names_a_known_state_apart(void)
 
 void test_docs_rate_limited_upgrade_url_sentences_name_the_free_tier(void)
 {
-  static_assertPhraseCount(DOCS_MCP_PATH, "A call with no key, or with an unknown, revoked or expired key, also gets `data.upgrade_url`, the page that sells a Pro key", 1);
-  static_assertPhraseCount(DOCS_API_PATH, "That `rate_limited` body is the one an active key gets. A request with no key, or with an unknown, revoked or expired key, gets `upgrade_url` too:", 1);
+  static_assertPhraseCount(DOCS_MCP_PATH, "A call with no key, or with an unknown, revoked or expired key, is on the free tier: its message is", 1);
+  static_assertPhraseCount(DOCS_MCP_PATH, "and it also gets `data.upgrade_url`, the page that sells a Pro key", 1);
+  static_assertPhraseCount(DOCS_API_PATH, "That `rate_limited` body is the one an active key gets. A request with no key, or with an unknown, revoked or expired key, is on the free tier.", 1);
+  static_assertPhraseCount(DOCS_API_PATH, "Its body also holds `upgrade_url`:", 1);
   static_assertPhraseCount(DOCS_API_PATH, "A 429 to an active key has no `upgrade_url`.", 1);
   static_assertPhraseCount(DOCS_API_PATH, "An active key gets none. |", 1);
 }
@@ -27031,6 +27147,7 @@ int main(void)
   RUN_TEST(test_dns_lookup_answer_is_200);
   RUN_TEST(test_dns_lookup_refused_domain_is_400);
   RUN_TEST(test_dns_lookup_failed_lookups_on_both_transports);
+  RUN_TEST(test_dns_lookup_writes_the_applied_caa_the_lookup_gives);
   RUN_TEST(test_dns_takeover_check_is_one_upstream_thread_while_it_asks_the_resolver);
   RUN_TEST(test_dns_takeover_check_answer_is_200);
   RUN_TEST(test_dns_takeover_check_refused_domain_is_400);
@@ -27390,6 +27507,7 @@ int main(void)
   RUN_TEST(test_docs_cve_exploit_copies_match_code);
   RUN_TEST(test_docs_ip_lookup_copies_the_forward_confirmation);
   RUN_TEST(test_llms_lists_every_tool_once_and_no_other);
+  RUN_TEST(test_x402_manifest_lists_every_payable_row_once);
   RUN_TEST(test_docs_mcp_tool_table_names_every_tool);
   RUN_TEST(test_docs_mcp_category_list_matches_code);
   RUN_TEST(test_docs_mcp_example_entry_matches_tools_list);

@@ -296,7 +296,7 @@ void test_HEALTH_serializes_every_section(void)
   char* body = static_finishJsonBuf(json_buf);
 
   TEST_ASSERT_EQUAL_STRING(
-    R"({"status":"ok","version":"2.3.5","db":{)"
+    R"({"status":"ok","version":"2.3.6","db":{)"
       R"("nvd":{"cve_count":312000,"last_added":{"cve_id":"CVE-2026-1234",)"
         R"("published_time":"2026-08-29T10:00:00Z"}},)"
       R"("kev":{"entry_count":1300,"last_added":{"cve_id":"CVE-2026-9999",)"
@@ -317,7 +317,7 @@ void test_HEALTH_null_db_serializes_unavailable_and_null_db(void)
   char* body = static_finishJsonBuf(json_buf);
 
   TEST_ASSERT_EQUAL_STRING(
-    R"({"status":"unavailable","version":"2.3.5","db":null})" "\n", body);
+    R"({"status":"unavailable","version":"2.3.6","db":null})" "\n", body);
   free(body);
 }
 
@@ -379,7 +379,7 @@ void test_HEALTH_every_string_is_escaped_through_its_own_class(void)
   char* body = static_finishJsonBuf(json_buf);
 
   TEST_ASSERT_EQUAL_STRING(
-    R"({"status":"ok","version":"2.3.5","db":{)"
+    R"({"status":"ok","version":"2.3.6","db":{)"
       R"("nvd":{"cve_count":1,"last_added":{"cve_id":"CVE-\"1","published_time":"2026\\08"}},)"
       R"("kev":{"entry_count":2,"last_added":{"cve_id":"CVE\n9","date_added":"2026\t28"}},)"
       R"("cwe":{"entry_count":3,"last_updated":{"cwe_id":"CWE\b79","updated_at":"2026)" "\\u0001" R"(27"}},)"
@@ -2301,7 +2301,7 @@ void test_CVEEXPLOIT_has_module_follows_the_total_not_the_stored_names(void)
 }
 
 #define PRODUCT_FILTER_NOTE_GOLDEN \
-  R"("product_filter_note":"This filter matches names exactly. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find other spellings.",)"
+  R"("product_filter_note":"This filter matches names exactly, in lower case with _ for a space. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find the names.",)"
 
 #define CVETRIAGE_GOLDEN_ITEM_PAIR \
   R"({"cve_id":"CVE-2021-44228","risk_score":96.5,"label":"CRITICAL"},)" \
@@ -3342,8 +3342,8 @@ void test_EPSSRISERS_writes_product_filter_note_with_vendor_or_product(void)
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
   {
     char* body = static_EPSSRISERSRun(&results, &cases[i]);
-    TEST_ASSERT_NOT_NULL(strstr(body, R"("next_offset":0,"product_filter_note":"This filter matches names exactly.)"));
-    TEST_ASSERT_NOT_NULL(strstr(body, R"(other spellings.","results":[]})"));
+    TEST_ASSERT_NOT_NULL(strstr(body, R"("next_offset":0,"product_filter_note":"This filter matches names exactly, in lower case with _ for a space.)"));
+    TEST_ASSERT_NOT_NULL(strstr(body, R"(to find the names.","results":[]})"));
     TEST_ASSERT_EQUAL_INT(1, static_countOccurrences(body, "product_filter_note"));
     free(body);
   }
@@ -6153,7 +6153,7 @@ void test_PRODUCTEXPOSURE_top_cve_count_past_its_array_is_clamped(void)
 
 void test_registration_gate_test_count(void)
 {
-  TEST_ASSERT_EQUAL_INT_MESSAGE(374, (int)Unity.NumberOfTests,
+  TEST_ASSERT_EQUAL_INT_MESSAGE(377, (int)Unity.NumberOfTests,
     "RUN_TEST list and test definitions have drifted apart - a test may be unregistered");
 }
 
@@ -10216,9 +10216,10 @@ static DnsCaaRecord_t         DNSLOOKUP_FIX_CAA[]        = {
 static const DnsTxtService_t  DNSLOOKUP_FIX_SERVICES[]   = { { "svc-a", "word-a" }, { "svc-b", "word-b" } };
 static const DnsRecordText_t* DNSLOOKUP_FIX_NON_PUBLIC[] = { &DNSLOOKUP_FIX_A[1], &DNSLOOKUP_FIX_AAAA[0] };
 
-static void static_fillDNSLOOKUPRecord(DNSLOOKUPRecord_t* record)
+static void static_fillDNSLOOKUPRecord(DNSLOOKUPRecord_t* record, DnsAppliedCaaRecordSet_t* applied_caa)
 {
   memset(record, 0, sizeof(*record));
+  memset(applied_caa, 0, sizeof(*applied_caa));
   snprintf(record->ma_domain, sizeof(record->ma_domain), "%s", "example.com");
   DnsAnswer_t* answers = record->ma_answers;
   answers[DNS_RECORD_TYPE_A].m_recordCount     = 2;
@@ -10237,6 +10238,9 @@ static void static_fillDNSLOOKUPRecord(DNSLOOKUPRecord_t* record)
   answers[DNS_RECORD_TYPE_SOA].mp_soaRecord    = &DNSLOOKUP_FIX_SOA;
   answers[DNS_RECORD_TYPE_CAA].m_recordCount   = 2;
   answers[DNS_RECORD_TYPE_CAA].mp_caaRecords   = DNSLOOKUP_FIX_CAA;
+  applied_caa->m_status           = DNS_APPLIED_CAA_RECORD_SET_KNOWN;
+  applied_caa->mp_answer          = &answers[DNS_RECORD_TYPE_CAA];
+  applied_caa->mp_domain          = record->ma_domain;
   record->mp_nonPublicAddresses   = DNSLOOKUP_FIX_NON_PUBLIC;
   record->m_nonPublicAddressCount = 2;
   record->ma_services[0]          = &DNSLOOKUP_FIX_SERVICES[0];
@@ -10244,25 +10248,28 @@ static void static_fillDNSLOOKUPRecord(DNSLOOKUPRecord_t* record)
   record->m_serviceCount          = 2;
 }
 
-static char* static_DNSLOOKUPBody(const DNSLOOKUPRecord_t* record)
+static char* static_DNSLOOKUPBody(const DNSLOOKUPRecord_t* record, const DnsAppliedCaaRecordSet_t* applied_caa)
 {
   JsonBuf_t* json_buf = static_newJsonBuf(JSONBUF_INITIAL_CAP, JSONBUF_DEFAULT_CEILING);
-  serialize_DNSLOOKUP_response(record, json_buf);
+  serialize_DNSLOOKUP_response(record, applied_caa, json_buf);
   return static_finishJsonBuf(json_buf);
 }
 
 void test_DNSLOOKUP_golden(void)
 {
-  DNSLOOKUPRecord_t record;
-  static_fillDNSLOOKUPRecord(&record);
-  char* body = static_DNSLOOKUPBody(&record);
+  DNSLOOKUPRecord_t        record;
+  DnsAppliedCaaRecordSet_t applied_caa;
+  static_fillDNSLOOKUPRecord(&record, &applied_caa);
+  char* body = static_DNSLOOKUPBody(&record, &applied_caa);
   TEST_ASSERT_EQUAL_STRING(
     R"({"domain":"example.com","records":{"a":["192.0.2.1","10.1.2.3"],"aaaa":["2001:db8::1"],)"
     R"("mx":[{"priority":10,"host":"mx1.example.net"},{"priority":65535,"host":"mx2.example.org"}],)"
     R"("ns":["ns1.example.net"],"txt":["v=spf1 -all","a\u0000b\"c)" "\xEF\xBF\xBD" R"(","txt-3"],"total_txt_records":3,)"
     R"("cname":["edge.example.net"],"soa":{"mname":"ns1.example.com","rname":"hostmaster.example.org","serial":4000000001},)"
     R"("caa":[{"flags":0,"tag":"issue","value":"letsencrypt.org"},{"flags":128,"tag":"iodef","value":"mailto:a@b.c\u0000x"}]},)"
-    R"("unavailable":{},"non_public_addresses":["10.1.2.3","2001:db8::1"],)"
+    R"("unavailable":{},"applied_caa":{"available":true,"record_name":"example.com",)"
+    R"("records":[{"flags":0,"tag":"issue","value":"letsencrypt.org"},{"flags":128,"tag":"iodef","value":"mailto:a@b.c\u0000x"}]},)"
+    R"("non_public_addresses":["10.1.2.3","2001:db8::1"],)"
     R"("services":[{"name":"svc-a","evidence":"word-a"},{"name":"svc-b","evidence":"word-b"}],)"
     R"("summary":"2 A, 1 AAAA, 1 NS, 2 MX, 3 TXT, 1 CNAME, 1 SOA, 2 CAA records for example.com"})" "\n", body);
   free(body);
@@ -10283,12 +10290,13 @@ void test_DNSLOOKUP_each_failed_status_has_its_reason(void)
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
   {
-    DNSLOOKUPRecord_t record;
-    static_fillDNSLOOKUPRecord(&record);
+    DNSLOOKUPRecord_t        record;
+    DnsAppliedCaaRecordSet_t applied_caa;
+    static_fillDNSLOOKUPRecord(&record, &applied_caa);
     record.ma_answers[DNS_RECORD_TYPE_TXT].m_status      = cases[i].m_status;
     record.ma_answers[DNS_RECORD_TYPE_TXT].m_recordCount = 0;
     record.ma_answers[DNS_RECORD_TYPE_TXT].mp_texts      = NULL;
-    char* body = static_DNSLOOKUPBody(&record);
+    char* body = static_DNSLOOKUPBody(&record, &applied_caa);
 
     char unavailable[64];
     snprintf(unavailable, sizeof(unavailable), R"("unavailable":{"txt":"%s"},)", cases[i].mp_reason);
@@ -10301,13 +10309,14 @@ void test_DNSLOOKUP_each_failed_status_has_its_reason(void)
 
 void test_DNSLOOKUP_two_failed_types(void)
 {
-  DNSLOOKUPRecord_t record;
-  static_fillDNSLOOKUPRecord(&record);
+  DNSLOOKUPRecord_t        record;
+  DnsAppliedCaaRecordSet_t applied_caa;
+  static_fillDNSLOOKUPRecord(&record, &applied_caa);
   memset(&record.ma_answers[DNS_RECORD_TYPE_MX], 0, sizeof(DnsAnswer_t));
   memset(&record.ma_answers[DNS_RECORD_TYPE_NS], 0, sizeof(DnsAnswer_t));
   record.ma_answers[DNS_RECORD_TYPE_MX].m_status = DNS_ANSWER_TIMEOUT;
   record.ma_answers[DNS_RECORD_TYPE_NS].m_status = DNS_ANSWER_SERVER_ERROR;
-  char* body = static_DNSLOOKUPBody(&record);
+  char* body = static_DNSLOOKUPBody(&record, &applied_caa);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body, R"("aaaa":["2001:db8::1"],"mx":null,"ns":null,"txt":)"), body);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body, R"("unavailable":{"mx":"timeout","ns":"server_error"},)"), body);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body, R"("summary":"2 A, 1 AAAA, 3 TXT, 1 CNAME, 1 SOA, 2 CAA records for example.com; 2 record types unavailable"})"), body);
@@ -10316,15 +10325,65 @@ void test_DNSLOOKUP_two_failed_types(void)
 
 void test_DNSLOOKUP_no_records_golden(void)
 {
-  DNSLOOKUPRecord_t record;
+  DNSLOOKUPRecord_t        record;
+  DnsAppliedCaaRecordSet_t applied_caa;
   memset(&record, 0, sizeof(record));
+  memset(&applied_caa, 0, sizeof(applied_caa));
   snprintf(record.ma_domain, sizeof(record.ma_domain), "%s", "example.org");
-  char* body = static_DNSLOOKUPBody(&record);
+  char* body = static_DNSLOOKUPBody(&record, &applied_caa);
   TEST_ASSERT_EQUAL_STRING(
     R"({"domain":"example.org","records":{"a":[],"aaaa":[],"mx":[],"ns":[],"txt":[],"total_txt_records":0,)"
-    R"("cname":[],"soa":null,"caa":[]},"unavailable":{},"non_public_addresses":[],"services":[],)"
+    R"("cname":[],"soa":null,"caa":[]},"unavailable":{},)"
+    R"("applied_caa":{"available":true,"record_name":null,"records":null},"non_public_addresses":[],"services":[],)"
     R"("summary":"No records for example.org"})" "\n", body);
   free(body);
+}
+
+static DnsCaaRecord_t DNSLOOKUP_FIX_PARENT_CAA[] = { { 0, { (char*)"issue", 5 }, { (char*)"pki.goog", 8 } } };
+
+void test_DNSLOOKUP_applied_caa_of_a_parent(void)
+{
+  DNSLOOKUPRecord_t        record;
+  DnsAppliedCaaRecordSet_t applied_caa;
+  static_fillDNSLOOKUPRecord(&record, &applied_caa);
+  snprintf(record.ma_domain, sizeof(record.ma_domain), "%s", "www.example.com");
+  DnsAnswer_t parent_answer;
+  memset(&parent_answer, 0, sizeof(parent_answer));
+  parent_answer.m_recordCount = 1;
+  parent_answer.mp_caaRecords = DNSLOOKUP_FIX_PARENT_CAA;
+  applied_caa.mp_answer       = &parent_answer;
+  applied_caa.mp_domain       = record.ma_domain + 4;
+  char* body = static_DNSLOOKUPBody(&record, &applied_caa);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body,
+    R"("unavailable":{},"applied_caa":{"available":true,"record_name":"example.com",)"
+    R"("records":[{"flags":0,"tag":"issue","value":"pki.goog"}]},"non_public_addresses":)"), body);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body,
+    R"("caa":[{"flags":0,"tag":"issue","value":"letsencrypt.org"},{"flags":128,"tag":"iodef","value":"mailto:a@b.c\u0000x"}]},)"), body);
+  free(body);
+}
+
+void test_DNSLOOKUP_applied_caa_unavailable(void)
+{
+  static const struct {
+    DnsAppliedCaaRecordSetStatus_t m_status;
+    const char*                    mp_member;
+  } cases[] = {
+    { DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED, R"("unavailable":{},"applied_caa":{"available":false,"reason":"timeout"},"non_public_addresses":)" },
+    { DNS_APPLIED_CAA_RECORD_SET_TOO_MANY_NAMES,  R"("unavailable":{},"applied_caa":{"available":false,"reason":"too_many_names"},"non_public_addresses":)" },
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+  {
+    DNSLOOKUPRecord_t        record;
+    DnsAppliedCaaRecordSet_t applied_caa;
+    static_fillDNSLOOKUPRecord(&record, &applied_caa);
+    applied_caa.m_status             = cases[i].m_status;
+    applied_caa.m_failedAnswerStatus = DNS_ANSWER_TIMEOUT;
+    applied_caa.mp_answer            = NULL;
+    applied_caa.mp_domain            = NULL;
+    char* body = static_DNSLOOKUPBody(&record, &applied_caa);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body, cases[i].mp_member), body);
+    free(body);
+  }
 }
 
 static const DnsTakeoverSuffix_t DNSTAKEOVERCHECK_FIX_PROVIDER = { "Provider Z", "azurewebsites.net" };
@@ -10893,6 +10952,61 @@ void test_EMAILAUTHCHECK_docs_checks_table_matches_the_server(void)
     free(body);
   }
   free(docs);
+}
+
+static void static_findSpacelessExample(const char* docs, const char* path, char* out, size_t out_size)
+{
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, static_countOccurrences(docs, R"("applied_caa":)"), path);
+  const char* start = strstr(docs, R"("applied_caa":)");
+  const char* end   = strchr(start, '}');
+  TEST_ASSERT_NOT_NULL_MESSAGE(end, path);
+  size_t out_len = 0;
+  for (const char* at = start; at <= end; at++)
+  {
+    if (*at == ' ')
+      continue;
+    TEST_ASSERT_TRUE_MESSAGE(out_len + 1 < out_size, path);
+    out[out_len++] = *at;
+  }
+  out[out_len] = '\0';
+}
+
+void test_docs_applied_caa_copies_match_the_server(void)
+{
+  DNSLOOKUPRecord_t        record;
+  DnsAppliedCaaRecordSet_t applied_caa;
+  static_fillDNSLOOKUPRecord(&record, &applied_caa);
+  applied_caa.mp_answer = NULL;
+  applied_caa.mp_domain = NULL;
+
+  applied_caa.m_status = DNS_APPLIED_CAA_RECORD_SET_TOO_MANY_NAMES;
+  char* body = static_DNSLOOKUPBody(&record, &applied_caa);
+  char reason[32];
+  const char* at = strstr(body, R"("applied_caa":{"available":false,"reason":")");
+  TEST_ASSERT_NOT_NULL_MESSAGE(at, body);
+  TEST_ASSERT_EQUAL_INT(1, sscanf(at, R"("applied_caa":{"available":false,"reason":"%31[^"]")", reason));
+  free(body);
+  char row[64];
+  snprintf(row, sizeof(row), "| `%s` | `applied_caa` only.", reason);
+  char* api = static_readDocsFile("docs/API_Documentation.md");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, static_countOccurrences(api, row), row);
+
+  char example[256];
+  applied_caa.m_status             = DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED;
+  applied_caa.m_failedAnswerStatus = DNS_ANSWER_TIMEOUT;
+  body = static_DNSLOOKUPBody(&record, &applied_caa);
+  static_findSpacelessExample(api, "docs/API_Documentation.md", example, sizeof(example));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body, example), example);
+  free(body);
+  free(api);
+
+  applied_caa.m_status = DNS_APPLIED_CAA_RECORD_SET_KNOWN;
+  body = static_DNSLOOKUPBody(&record, &applied_caa);
+  char* mcp = static_readDocsFile("docs/MCP_Documentation.md");
+  static_findSpacelessExample(mcp, "docs/MCP_Documentation.md", example, sizeof(example));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body, example), example);
+  free(body);
+  free(mcp);
 }
 
 void test_docs_name_each_value_of_takeover_possible(void)
@@ -12221,6 +12335,9 @@ int main(void)
   RUN_TEST(test_DNSLOOKUP_each_failed_status_has_its_reason);
   RUN_TEST(test_DNSLOOKUP_two_failed_types);
   RUN_TEST(test_DNSLOOKUP_no_records_golden);
+  RUN_TEST(test_DNSLOOKUP_applied_caa_of_a_parent);
+  RUN_TEST(test_DNSLOOKUP_applied_caa_unavailable);
+  RUN_TEST(test_docs_applied_caa_copies_match_the_server);
   RUN_TEST(test_DNSTAKEOVERCHECK_dangling_with_provider_golden);
   RUN_TEST(test_DNSTAKEOVERCHECK_target_found_golden);
   RUN_TEST(test_DNSTAKEOVERCHECK_dangling_without_provider_golden);

@@ -151,6 +151,36 @@ typedef struct {
   int                     m_serviceCount;
 } DNSLOOKUPRecord_t;
 
+#define DNS_CAA_CLIMB_MAX_NAME_COUNT DNS_MAX_QUESTION_COUNT
+
+#define DNS_LOOKUP_CAA_MAX_PARENT_COUNT (DNS_MAX_QUESTION_COUNT - DNS_LOOKUP_DOMAIN_RECORD_TYPE_COUNT)
+
+typedef enum {
+  DNS_CAA_CLIMB_ASKED = 0,
+  DNS_CAA_CLIMB_TOO_MANY_NAMES,
+} DnsCaaClimbStatus_t;
+
+typedef struct {
+  char                ma_host[VALIDATE_DOMAIN_NAME_MAX_LEN + 1];
+  DnsQuestion_t       ma_questions[DNS_CAA_CLIMB_MAX_NAME_COUNT];
+  DnsAnswer_t         ma_answers[DNS_CAA_CLIMB_MAX_NAME_COUNT];
+  int                 m_nameCount;
+  DnsCaaClimbStatus_t m_status;
+} DnsCaaClimb_t;
+
+typedef enum {
+  DNS_APPLIED_CAA_RECORD_SET_KNOWN = 0,
+  DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED,
+  DNS_APPLIED_CAA_RECORD_SET_TOO_MANY_NAMES,
+} DnsAppliedCaaRecordSetStatus_t;
+
+typedef struct {
+  DnsAppliedCaaRecordSetStatus_t m_status;
+  DnsAnswerStatus_t              m_failedAnswerStatus;
+  const DnsAnswer_t*             mp_answer;
+  const char*                    mp_domain;
+} DnsAppliedCaaRecordSet_t;
+
 typedef struct {
   char ma_hostname[VALIDATE_DOMAIN_NAME_MAX_LEN + 1];
 } DNSTAKEOVERCHECKParams_t;
@@ -172,6 +202,11 @@ int                 dns_readQuestionCount   (void);
 void                dns_answerFree          (DnsAnswer_t* answer);
 DnsLookupStatus_t   dns_lookupDomain        (const char* domain, DNSLOOKUPRecord_t* record_out);
 void                dns_DNSLOOKUPRecordFree (DNSLOOKUPRecord_t* record);
+int                 dns_countCaaClimbNames  (const char* host);
+DnsCaaClimbStatus_t dns_askCaaClimb         (const char* host, int deadline_ms, DnsCaaClimb_t* climb_out);
+void                dns_findAppliedCaaRecordSet (const DnsCaaClimb_t* climb, int first_index, DnsAppliedCaaRecordSet_t* set_out);
+void                dns_caaClimbFree        (DnsCaaClimb_t* climb);
+DnsLookupStatus_t   dns_lookupDomainAndAppliedCaa (const char* domain, DNSLOOKUPRecord_t* record_out, DnsCaaClimb_t* climb_out, DnsAppliedCaaRecordSet_t* applied_caa_out);
 DnsLookupStatus_t   dns_checkTakeover       (const char* hostname, DNSTAKEOVERCHECKRecord_t* record_out);
 void                dns_lookupPtr           (const char* ip_address, DnsPtrAnswer_t* answer_out);
 DnsNameState_t      dns_readCnameState      (const DnsAnswer_t* cname_answer, char cname_out[VALIDATE_DOMAIN_NAME_MAX_LEN + 1]);

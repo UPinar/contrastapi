@@ -30,6 +30,12 @@
 _Static_assert(HANDLER_MCP_RATE_LIMITED_MESSAGE_BUF_SIZE >= sizeof(HANDLER_MCP_RATE_LIMITED_MESSAGE_FORMAT) - sizeof("%u") + sizeof(HANDLER_UINT_MAX_DIGITS),
                "HANDLER_MCP_RATE_LIMITED_MESSAGE_BUF_SIZE must fit the message for any unsigned int");
 
+#define HANDLER_RATE_LIMITED_FREE_MESSAGE_FORMAT   HANDLER_RATE_LIMITED_MESSAGE ": retry in %u:%02u (%u seconds), or buy a Pro key at " PRICING_PAGE_URL
+#define HANDLER_RATE_LIMITED_FREE_MESSAGE_BUF_SIZE 128
+_Static_assert(HANDLER_RATE_LIMITED_FREE_MESSAGE_BUF_SIZE >= sizeof(HANDLER_RATE_LIMITED_FREE_MESSAGE_FORMAT) - 2 * (sizeof("%u") - 1) - (sizeof("%02u") - 1)
+                                                            + 2 * (sizeof(HANDLER_UINT_MAX_DIGITS) - 1) + 2,
+               "HANDLER_RATE_LIMITED_FREE_MESSAGE_BUF_SIZE must fit the message for any unsigned int");
+
 #define HANDLER_UPSTREAM_UNAVAILABLE_MESSAGE "upstream service unavailable"
 
 #define HANDLER_PAYMENT_REQUIRED_MESSAGE_FORMAT   "Payment required: pay with x402 or retry in %u seconds, or buy a Pro key at " PRICING_PAGE_URL "."
@@ -327,7 +333,17 @@ void handler_httpMethodNotAllowed(int client_fd, const char* const allowed_metho
 
 void handler_rateLimited(int client_fd, unsigned int retry_after_sec, bool has_upgrade_url)
 {
-  char* response_body = static_errorBodyWithRetryAfter("rate_limited", HANDLER_RATE_LIMITED_MESSAGE, retry_after_sec, has_upgrade_url);
+  char free_message[HANDLER_RATE_LIMITED_FREE_MESSAGE_BUF_SIZE];
+  const char* message = HANDLER_RATE_LIMITED_MESSAGE;
+  if (has_upgrade_url)
+  {
+    int message_len = snprintf(free_message, sizeof(free_message), HANDLER_RATE_LIMITED_FREE_MESSAGE_FORMAT, retry_after_sec / 60, retry_after_sec % 60, retry_after_sec);
+    assert(message_len > 0 && (size_t)message_len < sizeof(free_message));
+    (void)message_len;
+    message = free_message;
+  }
+
+  char* response_body = static_errorBodyWithRetryAfter("rate_limited", message, retry_after_sec, has_upgrade_url);
   if (!response_body)
   {
     handler_internalError(client_fd);
@@ -428,8 +444,11 @@ void handler_mcpApiKeyInactive(int client_fd, const char* body)
 
 void handler_mcpRateLimited(int client_fd, const char* body, unsigned int retry_after_sec, bool has_upgrade_url)
 {
-  char message[HANDLER_MCP_RATE_LIMITED_MESSAGE_BUF_SIZE];
-  int  message_len = snprintf(message, sizeof(message), HANDLER_MCP_RATE_LIMITED_MESSAGE_FORMAT, retry_after_sec);
+  _Static_assert(HANDLER_RATE_LIMITED_FREE_MESSAGE_BUF_SIZE >= HANDLER_MCP_RATE_LIMITED_MESSAGE_BUF_SIZE,
+                 "message must hold the Pro text too");
+  char message[HANDLER_RATE_LIMITED_FREE_MESSAGE_BUF_SIZE];
+  int  message_len = has_upgrade_url ? snprintf(message, sizeof(message), HANDLER_RATE_LIMITED_FREE_MESSAGE_FORMAT, retry_after_sec / 60, retry_after_sec % 60, retry_after_sec)
+                                     : snprintf(message, sizeof(message), HANDLER_MCP_RATE_LIMITED_MESSAGE_FORMAT, retry_after_sec);
   assert(message_len > 0 && (size_t)message_len < sizeof(message));
   (void)message_len;
 

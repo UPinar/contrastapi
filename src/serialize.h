@@ -46,7 +46,7 @@ void   serialize_CPESEARCH_response                         (const CPESEARCHResu
 void   serialize_CVSSCALCULATOR_response                    (const CvssResult_t* result, JsonBuf_t* json_buf);
 void   serialize_PRIVACYMYDATA_response                     (const RequestCreditBudget_t* credit_budget, const char* resets_in, const PRIVACYMYDATAVendorKeys_t* vendor_keys, JsonBuf_t* json_buf);
 void   serialize_PASSWORDCHECK_response                     (const PASSWORDCHECKRecord_t* record, JsonBuf_t* json_buf);
-void   serialize_DNSLOOKUP_response                         (const DNSLOOKUPRecord_t* record, JsonBuf_t* json_buf);
+void   serialize_DNSLOOKUP_response                         (const DNSLOOKUPRecord_t* record, const DnsAppliedCaaRecordSet_t* applied_caa, JsonBuf_t* json_buf);
 void   serialize_DNSTAKEOVERCHECK_response                  (const DNSTAKEOVERCHECKRecord_t* record, JsonBuf_t* json_buf);
 void   serialize_EMAILAUTHCHECK_response                    (const EMAILAUTHCHECKRecord_t* record, JsonBuf_t* json_buf);
 void   serialize_EMAILADDRESSCHECK_response                 (const EMAILADDRESSCHECKRecord_t* record, JsonBuf_t* json_buf);

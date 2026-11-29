@@ -27,6 +27,8 @@
   "style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " \
   "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'\r\n"
 
+#define PAGES_X402_EXTRA_HEADERS "Access-Control-Allow-Origin: *\r\n"
+
 #define PAGES_RENDER_BUF_SIZE          327680
 #define PAGES_NUMBER_BUF_SIZE          16
 #define PAGES_USDC_ATOMIC_PER_USD      1000000
@@ -382,6 +384,24 @@ const PagesSource_t pages_sources[] = {
     .mp_extraHeaders   = "",
     .mp_asset          = web_assets_securityTxt,
     .mp_assetByteCount = &web_assets_securityTxtByteCount,
+    .m_isTemplate      = false,
+  },
+  {
+    .mp_httpPath       = "/.well-known/x402",
+    .mp_contentType    = "application/json",
+    .mp_cacheControl   = PAGES_DISCOVERY_CACHE_CONTROL,
+    .mp_extraHeaders   = PAGES_X402_EXTRA_HEADERS,
+    .mp_asset          = web_assets_x402Json,
+    .mp_assetByteCount = &web_assets_x402JsonByteCount,
+    .m_isTemplate      = false,
+  },
+  {
+    .mp_httpPath       = "/.well-known/x402.json",
+    .mp_contentType    = "application/json",
+    .mp_cacheControl   = PAGES_DISCOVERY_CACHE_CONTROL,
+    .mp_extraHeaders   = PAGES_X402_EXTRA_HEADERS,
+    .mp_asset          = web_assets_x402Json,
+    .mp_assetByteCount = &web_assets_x402JsonByteCount,
     .m_isTemplate      = false,
   },
   {

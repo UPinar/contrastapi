@@ -152,11 +152,11 @@ The modern era has no handshake. Discovery is a plain request, and it costs no c
 { "jsonrpc":"2.0", "id":1,
   "result":{
     "resultType":"complete",
-    "_meta":{ "io.modelcontextprotocol/serverInfo":{ "name":"contrastapi", "title":"ContrastAPI", "version":"2.3.5" } },
+    "_meta":{ "io.modelcontextprotocol/serverInfo":{ "name":"contrastapi", "title":"ContrastAPI", "version":"2.3.6" } },
     "cacheScope":"public", "ttlMs":3600000,
     "supportedVersions":["2026-07-28"],
     "capabilities":{ "tools":{} },
-    "serverInfo":{ "name":"contrastapi", "title":"ContrastAPI", "version":"2.3.5" },
+    "serverInfo":{ "name":"contrastapi", "title":"ContrastAPI", "version":"2.3.6" },
     "instructions":"ContrastAPI is a security data and monitoring server, with watchlists of CVEs, packages, domains and IP addresses. Call cve_lookup for a CVE, package_check for a package, dns_lookup for a domain and ip_lookup for an IP address. Call watchlist_edit and watchlist_events for monitoring, which needs an API key. A Pro API key is sold at https://api.contrastcyber.com/pricing. It looks up, searches and scores CVE, KEV and CWE records. It gives public exploit intelligence. It decodes and scores a CVSS v3 vector. It checks a password's SHA-1 against Have I Been Pwned. It reads a domain's DNS records and checks a host name for a dangling CNAME. It checks a domain's SPF, DMARC, DKIM and MTA-STS records. It checks whether an e-mail address's domain takes mail and whether the address is disposable. It checks the TLS certificate and settings of a host name and rates the security headers of a web site. It reads the robots.txt and the security.txt of a web site. It looks up the registration of a domain name over RDAP or WHOIS. It lists the Wayback Machine captures of a host name. It lists the unexpired certificates that Certificate Transparency logs hold for a host name. It lists the subdomains of a registrable domain from Certificate Transparency and DNS. It names the MITRE D3FEND defenses that counter a MITRE ATT&CK technique. It finds a driver file hash in the LOLDrivers catalog. It looks up the AS, the country, the cloud range, the Tor exit, the crawler range and the DROP listing of a public IP address. It looks up an AS by its number or by an address it holds. It checks a package or a list of packages of nine ecosystems against OSV.dev advisories and malicious packages. It gives the end-of-life dates of a product or a package from endoflife.date. The watchlist keeps CVE, package, domain and IP items for an API key, and watchlist_events reads their change events. A Pro API key can save its own Shodan and AbuseIPDB keys with vendor_key_edit, and ip_lookup then adds their answers. It says what it keeps about the caller. It follows the redirect chain of a URL and lists each hop. A call with no API key and no credits left can pay per call with x402 in USDC on Solana."
   } }
 ```
@@ -273,7 +273,7 @@ An id longer than 64 bytes is still served, but its reply carries `"id":null`.
   "result":{
     "protocolVersion":"2025-11-25",
     "capabilities":{ "tools":{} },
-    "serverInfo":{ "name":"contrastapi", "title":"ContrastAPI", "version":"2.3.5" },
+    "serverInfo":{ "name":"contrastapi", "title":"ContrastAPI", "version":"2.3.6" },
     "instructions":"ContrastAPI is a security data and monitoring server, with watchlists of CVEs, packages, domains and IP addresses. Call cve_lookup for a CVE, package_check for a package, dns_lookup for a domain and ip_lookup for an IP address. Call watchlist_edit and watchlist_events for monitoring, which needs an API key. A Pro API key is sold at https://api.contrastcyber.com/pricing. It looks up, searches and scores CVE, KEV and CWE records. It gives public exploit intelligence. It decodes and scores a CVSS v3 vector. It checks a password's SHA-1 against Have I Been Pwned. It reads a domain's DNS records and checks a host name for a dangling CNAME. It checks a domain's SPF, DMARC, DKIM and MTA-STS records. It checks whether an e-mail address's domain takes mail and whether the address is disposable. It checks the TLS certificate and settings of a host name and rates the security headers of a web site. It reads the robots.txt and the security.txt of a web site. It looks up the registration of a domain name over RDAP or WHOIS. It lists the Wayback Machine captures of a host name. It lists the unexpired certificates that Certificate Transparency logs hold for a host name. It lists the subdomains of a registrable domain from Certificate Transparency and DNS. It names the MITRE D3FEND defenses that counter a MITRE ATT&CK technique. It finds a driver file hash in the LOLDrivers catalog. It looks up the AS, the country, the cloud range, the Tor exit, the crawler range and the DROP listing of a public IP address. It looks up an AS by its number or by an address it holds. It checks a package or a list of packages of nine ecosystems against OSV.dev advisories and malicious packages. It gives the end-of-life dates of a product or a package from endoflife.date. The watchlist keeps CVE, package, domain and IP items for an API key, and watchlist_events reads their change events. A Pro API key can save its own Shodan and AbuseIPDB keys with vendor_key_edit, and ip_lookup then adds their answers. It says what it keeps about the caller. It follows the redirect chain of a URL and lists each hop. A call with no API key and no credits left can pay per call with x402 in USDC on Solana."
   } }
 ```
@@ -429,7 +429,7 @@ otherwise.
   string is `-32602 Invalid params: sha1_hash must be a string`.
 - **`domain`** (`dns_lookup`, `dns_takeover_check`, `email_auth_check`, `ssl_check`, `headers_check`, `well_known`, `whois_lookup`, `wayback_lookup`, `cert_search`, `subdomain_enum`): a public domain name of at most 253 bytes,
   such as `example.com`. Upper case is accepted. A special-use name, such as `printer.local` or
-  `router.home.arpa`, is the tool `isError` `"Provide a public domain name, such as example.com."`.
+  `router.home.arpa`, is the tool `isError` `"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."`.
   So are a trailing dot, an IP address and a URL. An empty string is `-32602 Invalid params: domain is required`.
 - **`dkim_selector`** (`email_auth_check`): optional. A DKIM selector, such as `google`, holds at most
   238 bytes. Dots separate its labels. A label holds 1 to 63 letters, digits and hyphens, and does not
@@ -449,7 +449,7 @@ otherwise.
 - **`ip_address`** (`ip_lookup`): a globally reachable IPv4 or IPv6 address, such as `8.8.8.8` or
   `2001:4860:4860::8888`. A private, loopback, link-local, documentation or other address the
   internet cannot reach is the tool `isError`
-  `"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888."`. So are an
+  `"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. For a domain, call dns_lookup."`. So are an
   IPv4-mapped address, a zone id, a leading zero and a host name. Unlike the REST path segment, the
   argument is not percent-decoded, so `2001%3A4860%3A4860%3A%3A8888` is refused. An empty string is
   `-32602 Invalid params: ip_address is required`.
@@ -490,7 +490,7 @@ otherwise.
 dropped. The limits are `vendor`, `product` and `search` 128, `severity` and the `cve_search` filter
 `cwe_id` 16, `published_after`, `published_before` and `kev_added_after` 31, `sort` 15, `vector` 127, the `ecosystem`, `name` and `version` of `package_check` 16, 256 and 128, and `dkim_selector` 238. A number or
 a boolean argument longer than 31 bytes is refused the same way, as on REST. A `cve_id` longer than 24 characters, or a `cwe_lookup` `cwe_id` longer
-than 16, gets the format refusal instead (`"CVE ID must be CVE-YYYY-NNNN[N...]"`,
+than 16, gets the format refusal instead (`"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."`,
 `"CWE ID must be CWE-N"`), the text REST sends for the same ID in its path. So do a `sha1_hash`
 longer than 40, an `attack_technique_id` longer than 9, a `file_hash` longer than 64, an
 `ip_address` longer than 45 and a `target` longer than 45.
@@ -732,7 +732,7 @@ The payload holds `total`, `processed`, `successful`, `skipped`, `failed`, `not_
 1 credit. Mirrors [`GET /cve_products/{cve_id}`](API_Documentation.md#cve-products-get-cve_productscve_id).
 The products come in the order of `affected_products` of `cve_lookup`, so the first page with no
 filter is that list, and `offset` 20 goes on from it. A CVE that is not in the database is the tool
-error `CVE not found`.
+error `CVE not found; cve_lookup tells whether CVE.org has published, reserved or rejected it`.
 
 **Example prompts:**
 - "Which Cisco products does CVE-2021-44228 affect?" → sets `vendor` to `cisco`
@@ -850,7 +850,7 @@ curl -sX POST https://api.contrastcyber.com/mcp \
 ```jsonc
 // decoded payload (trimmed); lean rows, ordered by risk_score desc:
 { "total":18, "limit":2, "offset":0, "next_offset":2,
-  "product_filter_note":"This filter matches names exactly. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find other spellings.",
+  "product_filter_note":"This filter matches names exactly, in lower case with _ for a space. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find the names.",
   "results":[ { "cve_id":"CVE-2021-44228", "risk_score":96.6, "label":"CRITICAL" }, … ] }
 ```
 With `vendor` or `product` set, the answer holds `product_filter_note` before `results`, as in
@@ -973,7 +973,7 @@ The tool has an `outputSchema`, so the answer also comes as `structuredContent`.
 |---|---|---|---|
 | `cve_id` | string | ✅ | CVE ID |
 
-Mirrors [`GET /kev_lookup/{cve_id}`](API_Documentation.md#kev-lookup-get-kev_lookupcve_id). Returns `isError:true` "KEV entry not found" when the CVE has no KEV entry. An entry that CISA removed from the catalog is still returned, with `in_kev` false.
+Mirrors [`GET /kev_lookup/{cve_id}`](API_Documentation.md#kev-lookup-get-kev_lookupcve_id). Returns `isError:true` "KEV entry not found; for the CVE record, call cve_lookup" when the CVE has no KEV entry. An entry that CISA removed from the catalog is still returned, with `in_kev` false.
 The tool has an `outputSchema`, so a found entry also comes as `structuredContent`.
 
 **Example prompts:**
@@ -1064,7 +1064,7 @@ The tool has an `outputSchema`, so the answer also comes as `structuredContent`.
 | `cve_id` | string | ✅ | CVE ID |
 
 1 credit. Mirrors [`GET /cve_exploit/{cve_id}`](API_Documentation.md#cve-exploit-get-cve_exploitcve_id).
-The tool description is: "Public exploit intelligence (GitHub PoCs, Metasploit, NVD and CNA exploit references, ExploitDB). GitHub PoC repositories are listed but not counted as proof of a public exploit. For a single patch-priority score, call cve_risk_score."
+The tool description is: "Public exploit intelligence (GitHub PoCs, Metasploit, NVD and CNA exploit references, ExploitDB). GitHub PoC repositories are listed but not counted as proof of a public exploit. For a single patch-priority score, call cve_risk_score. Which products does the exploited CVE hit? Call cve_products. Will new exploit code appear? Watch it: call watchlist_edit with endpoint cve_exploit (Pro key)."
 The GitHub `count` is the number of repositories the nomi-sec PoC-in-GitHub list names for the CVE.
 A repository shows attention, not proof, so `has_public_exploit` ignores it. The fourth source is
 the Exploit Database list (GPL-2.0-only), with up to 5 entries, verified first and newest first.
@@ -1118,7 +1118,7 @@ curl -sX POST https://api.contrastcyber.com/mcp \
   "exposure":{ "total_cves":613, "critical":142, "high":268, "medium":181, "low":22,
                "kev_count":38, "max_cvss":10.0, "avg_cvss":7.34, "max_epss":0.9756,
                "poc_backed_count":57, "worst_risk_score":96.5, "most_recent_published":"2025-08-14" },
-  "product_filter_note":"This filter matches names exactly. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find other spellings.",
+  "product_filter_note":"This filter matches names exactly, in lower case with _ for a space. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find the names.",
   "top_cves":[ { "cve_id":"CVE-2023-20198", "risk_score":96.5, "label":"CRITICAL" }, … ],
   "eol":null }
 ```
@@ -1258,8 +1258,11 @@ The answer holds the A, AAAA, MX, NS, TXT, CNAME, SOA and CAA records of the dom
 that are not public, and the services that TXT records name. A name in `services` means a TXT
 record holds the word of that service. It does not mean the service is in use. A record type whose
 question failed is null in `records` and listed with its reason in `unavailable`.
+`applied_caa` gives the CAA records that apply to the domain, and the name that holds them: the
+domain itself or its closest parent with CAA records, up to its registered domain. `cert_search`
+lists the certificates already issued.
 
-A domain the resolver says does not exist is the tool `isError` `"domain does not exist"`, where
+A domain the resolver says does not exist is the tool `isError` `"domain does not exist; whois_lookup tells whether it is registered"`, where
 REST answers `404`. When no record type is answered for another reason, the call is the protocol
 error `-32603` with `"Internal error: upstream unavailable"`, where REST answers `502`. Each of these
 calls still costs its credit.
@@ -1276,7 +1279,8 @@ curl -sX POST https://api.contrastcyber.com/mcp \
 // decoded payload (trimmed):
 { "domain":"example.com",
   "records":{ "a":["93.184.215.14"], "mx":[], "txt":["v=spf1 -all"], "total_txt_records":1, "caa":[] },
-  "unavailable":{}, "non_public_addresses":[], "services":[],
+  "unavailable":{}, "applied_caa":{ "available":true, "record_name":null, "records":null },
+  "non_public_addresses":[], "services":[],
   "summary":"1 A, 2 NS, 1 TXT, 1 SOA records for example.com" }
 ```
 
@@ -1335,7 +1339,7 @@ answer holds each record, the DKIM keys of the selectors tried, the mail provide
 checks, each with `pass`, `warn` or `fail` and a severity. `no_mail_domain` says whether the domain
 takes and sends no mail. `cname` is the target of the domain's CNAME record, or `null`.
 
-A domain that does not exist itself is the tool `isError` `"domain does not exist"`, where REST
+A domain that does not exist itself is the tool `isError` `"domain does not exist; whois_lookup tells whether it is registered"`, where REST
 answers `404`. So is a domain whose TXT or MX answer says it does not exist while the resolver
 gave no usable answer about the name itself. A domain that is a CNAME whose target does not exist gets an answer, with
 `dangling` `true`. When the first DNS questions get no usable answer, the call is the protocol
@@ -1444,7 +1448,7 @@ at most 3 seconds, so with both keys the call can take about 9 seconds. A free S
 second Shodan request, and the call can then take about 12 seconds. The fields are in
 [`GET /ip_lookup`](API_Documentation.md#the-vendor-slots). An address that is not globally
 reachable is the tool `isError`
-`"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888."`, the text REST
+`"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. For a domain, call dns_lookup."`, the text REST
 answers `400` with. A missing or empty `ip_address` is the protocol error
 `-32602 Invalid params: ip_address is required`. A failed query is the protocol error `-32603` with
 `"Internal error: database query failed"`, where REST answers `500`. Each of these calls still costs
@@ -2250,12 +2254,14 @@ The answer of an `add` holds `added_count` and `unchanged_count`, and the answer
 `removed_count` and `unchanged_count`, then `package_item_count` and `package_item_limit`. It
 holds no `item_count`, no `item_limit` and no `items`.
 
-An `ip_lookup` item watches one public IPv4 or IPv6 address. It counts in the same cap as a CVE item or a domain item. An address that is a prefix, or is private or reserved, is the tool `isError` `"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888."`. An item without an `ip_address`, or with another argument, is the tool `isError` `"ip_lookup items take exactly one ip_address"`. The server compares the address about every 15 minutes, after an update of the DROP list, the IPtoASN list or the cloud ranges. [IP events](API_Documentation.md#ip-events) gives the rules.
+An `ip_lookup` item watches one public IPv4 or IPv6 address. It counts in the same cap as a CVE item or a domain item. An address that is a prefix, or is private or reserved, is the tool `isError` `"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. A domain goes in domain."`. An item without an `ip_address`, or with another argument, is the tool `isError` `"ip_lookup items take exactly one ip_address"`. The server compares the address about every 15 minutes, after an update of the DROP list, the IPtoASN list or the cloud ranges. [IP events](API_Documentation.md#ip-events) gives the rules.
 
 The server scans the name of each domain item in the background. A key watches at most 20 names
 under one registered domain. An add past that is the tool
 `isError` `"limit: at most 20 watched names per registered domain per key"`. A name that is a public
-suffix is the tool `isError` `"domain is a public suffix, such as co.uk; name a domain registered under it"`.
+suffix is the tool `isError` `"domain is a public suffix, such as co.uk; name a domain registered under it"`. A `domain` that is
+not a public domain name, such as an IP address, is the tool `isError`
+`"Provide a public domain name, such as example.com. An IP address goes in ip_address."`.
 A name watched by items of several endpoints counts once. An add of a `dns_lookup`, `ssl_check`, `headers_check` or `cert_search` item whose
 name DNS answers with NXDOMAIN to a CNAME question is the tool `isError` `"domain does not exist in DNS"`. A name with a CNAME record is accepted,
 even when the target of the CNAME does not exist. A name under a registered domain in a `whois_lookup` item is the tool
@@ -2408,7 +2414,7 @@ curl -sX POST https://api.contrastcyber.com/mcp -H "X-API-Key: $KEY" \
 ```
 ```jsonc
 // result.content[0].text (decoded):
-{ "status":"ok", "version":"2.3.5",
+{ "status":"ok", "version":"2.3.6",
   "db":{ "nvd":{ "cve_count":352507, "last_added":{ "cve_id":"CVE-2026-47782", "published_time":"2026-05-31" } },
          "kev":{ "entry_count":1592, "last_added":{ "cve_id":"CVE-2026-42897", "date_added":"2026-05-15" } },
          "cwe":{ "entry_count":944, "last_updated":{ "cwe_id":"CWE-1434", "updated_at":"2026-05-20T14:07:56Z" } },
@@ -2493,11 +2499,11 @@ The tool has an `outputSchema`, so the answer also comes as `structuredContent`.
 
 | Condition | Wire response |
 |---|---|
-| Invalid CVE format | `{"jsonrpc":"2.0","id":17,"result":{"content":[{"type":"text","text":"CVE ID must be CVE-YYYY-NNNN[N...]"}],"isError":true}}` |
+| Invalid CVE format | `{"jsonrpc":"2.0","id":17,"result":{"content":[{"type":"text","text":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."}],"isError":true}}` |
 | CVE not found | `{"jsonrpc":"2.0","id":20,"result":{"content":[{"type":"text","text":"CVE not found"}],"isError":true}}` |
 | CVE not found, state known | `{"jsonrpc":"2.0","id":20,"result":{"content":[{"type":"text","text":"{\"error\":{\"code\":\"not_found\",\"message\":\"CVE not found; CVE.org lists it as rejected\",\"cve_org_state\":\"rejected\"},\"credits\":{\"charged\":1,\"remaining\":29}}\n"}],"isError":true}}` |
 | Missing required `cve_id` | `{"jsonrpc":"2.0","id":18,"error":{"code":-32602,"message":"Invalid params: missing CVE ID"}}` |
-| Unknown tool | `{"jsonrpc":"2.0","id":19,"error":{"code":-32602,"message":"Unknown tool"}}` |
+| Unknown tool | `{"jsonrpc":"2.0","id":19,"error":{"code":-32602,"message":"Unknown tool; tools/list names every tool"}}` |
 | Malformed JSON | `{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}` |
 
 Note the split: a tool that ran but rejected its input (bad format, not found) returns `isError:true`
@@ -2525,7 +2531,7 @@ The request itself was malformed or could not be routed, or it was refused befor
 | `-32603` | Internal error | database unavailable / a stored record the server cannot read (`cve_lookup_bulk`, `cve_triage_bulk` and `driver_lookup_bulk` count such an id or hash in `failed` instead) / an upstream service that gave no usable answer, with the message `"Internal error: upstream unavailable"` (REST answers 502) / serialization failure / a tool result too large for the 16 MiB response once escaped into the envelope. HTTP **500** instead of 200 when a request that costs credits finds no database connection, when the API key lookup fails, when the rate-limit query fails, or when the answer cannot be allocated. That message is `"internal server error"` |
 | `-32001` | Unauthorized | HTTP **401**: the API key is malformed, or no such key exists. The message is `"Invalid API key"`, as on REST |
 | `-32004` | API key inactive | HTTP **401**: the API key was revoked or has expired. The message is `"API key expired or revoked"`, as on REST. The call is charged like a call with an unknown key |
-| `-32000` | Rate limit exceeded | HTTP **429**: the credit budget is spent. The message is `"rate limit exceeded: retry in N seconds"`, where N is the seconds of the `Retry-After` header. `data.retry_after_seconds` gives the seconds until the budget resets, and so does the `Retry-After` header. A call with no key, or with an unknown, revoked or expired key, also gets `data.upgrade_url`, the page that sells a Pro key |
+| `-32000` | Rate limit exceeded | HTTP **429**: the credit budget is spent. `data.retry_after_seconds` gives the seconds until the budget resets, and so does the `Retry-After` header. A call with no key, or with an unknown, revoked or expired key, is on the free tier: its message is `"rate limit exceeded: retry in M:SS (N seconds), or buy a Pro key at https://api.contrastcyber.com/pricing"`, where M:SS is the wait as minutes and seconds and N the seconds of the `Retry-After` header, and it also gets `data.upgrade_url`, the page that sells a Pro key. An active key's message is `"rate limit exceeded: retry in N seconds"` |
 | `-32003` | Upstream busy | HTTP **503**: the server is too busy to ask an outside service. A `password_check`, `dns_lookup`, `dns_takeover_check`, `email_auth_check`, `email_address_check`, `ssl_check`, `headers_check`, `well_known`, `redirect_chain`, `whois_lookup`, `wayback_lookup`, `cert_search`, `subdomain_enum` or `ip_lookup` call can get it. So can a `vendor_key_edit` apply that brings a key and a `vendor_key_edit` status that brings a link, because they ask Shodan or AbuseIPDB. So can a `watchlist_edit` add of a `dns_lookup`, `ssl_check`, `headers_check` or `cert_search` item that names a `domain`, because it asks DNS about the name. The message is `"upstream service busy"`, as on REST. `data.retry_after_seconds` is 5, and so is the `Retry-After` header. The call costs no credits. A call the tool would refuse gets that refusal instead. A `watchlist_edit` add of a `dns_lookup`, `ssl_check`, `headers_check` or `cert_search` item that names a `domain` is the exception: it can get `-32003` before its key and its item shape are checked |
 | `-32000` | Payment busy or limited | HTTP **429**: the payment, or another payment of its wallet, is in flight, or the client, the payment or the paying token account is over a payment limit. The messages are `"This payment or another one from its wallet is in flight: retry shortly."` and `"Too many payment attempts: retry later."`. `data.retry_after_seconds` and the `Retry-After` header give the wait. See [Pay per call (x402) over MCP](#pay-per-call-x402-over-mcp) |
 | `-32003` | Payments unavailable | HTTP **503**: both settle places are taken, or the facilitator gave no answer to the verify. The message is `"Payments are unavailable right now: retry shortly."`. `data.retry_after_seconds` and the `Retry-After` header give the wait |
@@ -2553,7 +2559,7 @@ as a normal `result` so the model can read the message and adjust:
 ```json
 { "jsonrpc":"2.0", "id":3,
   "result":{
-    "content":[ { "type":"text", "text":"CVE ID must be CVE-YYYY-NNNN[N...]" } ],
+    "content":[ { "type":"text", "text":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search." } ],
     "isError":true
   } }
 ```

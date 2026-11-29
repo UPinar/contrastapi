@@ -19,8 +19,6 @@
 
 static const QuotaRule_t WATCHLIST_CERT_SEARCH_HOURLY_QUOTA_RULE = { "domain_scan_ct", 3600, 20 };
 
-#define WATCHLIST_CERT_SEARCH_CAA_MAX_NAME_COUNT DNS_MAX_QUESTION_COUNT
-
 static bool                         static_isIssuerKeyValidAsLine           (const char* key);
 static void                         static_sortIssuersByKey                 (const CertSpotterCertificateList_t* list, const CertSpotterIssuer_t** sorted_out);
 static bool                         static_isIssuerPermitted                (const DnsAnswer_t* host_set, const DnsAnswer_t* wildcard_set, const CertSpotterIssuer_t* issuer);
@@ -35,9 +33,7 @@ static bool                         static_isCaaParameterValueByte          (cha
 static size_t                       static_findCaaTokenEnd                  (const char* bytes, size_t byte_count, size_t start, const char* stop_bytes);
 static size_t                       static_findCaaSpaceEnd                  (const char* bytes, size_t byte_count, size_t start);
 static WatchlistDomainScanOutcome_t static_scanCtDomain                     (PGconn* conn, const WatchlistDomainScanClaim_t* claim);
-static void                         static_judgeCertIssuers                 (const char* host, const char* registered_domain, const CertSpotterCertificateList_t* list, WatchlistDomainScanValue_t* value);
-static int                          static_countCaaNames                    (const char* host, const char* registered_domain);
-static bool                         static_tryFindFirstAnswerWithCaaRecords (const DnsAnswer_t* answers, int first_index, int answer_count, const DnsAnswer_t** set_out);
+static void                         static_judgeCertIssuers                 (const char* host, const CertSpotterCertificateList_t* list, WatchlistDomainScanValue_t* value);
 
 bool watchlist_cert_search_scanNextDomains(PGconn* conn)
 {
@@ -313,7 +309,7 @@ static WatchlistDomainScanOutcome_t static_scanCtDomain(PGconn* conn, const Watc
   const char* registered_domain = validate_publicDnsName(claim->ma_domain) ? etld_findPlusOne(claim->ma_domain) : NULL;
   if (registered_domain != NULL
       && certspotter_hasApiKey()
-      && static_countCaaNames(claim->ma_domain, registered_domain) <= WATCHLIST_CERT_SEARCH_CAA_MAX_NAME_COUNT)
+      && dns_countCaaClimbNames(claim->ma_domain) <= DNS_CAA_CLIMB_MAX_NAME_COUNT)
   {
     unsigned int hold_seconds = 0;
     if (!quota_dbTryReadHoldRemainingSeconds(conn, CERTSPOTTER_HOLD_NAME, &hold_seconds))
@@ -328,7 +324,7 @@ static WatchlistDomainScanOutcome_t static_scanCtDomain(PGconn* conn, const Watc
       switch (certspotter_lookupCertificates(conn, &WATCHLIST_CERT_SEARCH_HOURLY_QUOTA_RULE, claim->ma_domain, &list, &retry_after_seconds))
       {
         case CERTSPOTTER_OK:
-          static_judgeCertIssuers(claim->ma_domain, registered_domain, &list, &value);
+          static_judgeCertIssuers(claim->ma_domain, &list, &value);
           scan.mp_certIssuersValue = watchlist_domain_scan_valueOrNull(&value);
           break;
         case CERTSPOTTER_QUOTA_EXHAUSTED:
@@ -355,24 +351,20 @@ static WatchlistDomainScanOutcome_t static_scanCtDomain(PGconn* conn, const Watc
   return outcome;
 }
 
-static void static_judgeCertIssuers(const char* host, const char* registered_domain, const CertSpotterCertificateList_t* list, WatchlistDomainScanValue_t* value)
+static void static_judgeCertIssuers(const char* host, const CertSpotterCertificateList_t* list, WatchlistDomainScanValue_t* value)
 {
   if (!list->m_isComplete || list->m_isIssuerDropped)
     return;
 
-  DnsQuestion_t questions[WATCHLIST_CERT_SEARCH_CAA_MAX_NAME_COUNT];
-  int question_count = 0;
-  for (const char* name = host; name != registered_domain; name = strchr(name, '.') + 1)
-    questions[question_count++] = (DnsQuestion_t){ .mp_domainName = name, .m_type = DNS_RECORD_TYPE_CAA };
-  questions[question_count++] = (DnsQuestion_t){ .mp_domainName = registered_domain, .m_type = DNS_RECORD_TYPE_CAA };
+  DnsCaaClimb_t climb;
+  dns_askCaaClimb(host, DNS_LOOKUP_DEADLINE_MS, &climb);
 
-  DnsAnswer_t answers[WATCHLIST_CERT_SEARCH_CAA_MAX_NAME_COUNT];
-  dns_askQuestions(questions, question_count, DNS_LOOKUP_DEADLINE_MS, answers);
-
-  const DnsAnswer_t* host_set     = NULL;
-  const DnsAnswer_t* wildcard_set = NULL;
-  bool is_host_set_known     = static_tryFindFirstAnswerWithCaaRecords(answers, 0, question_count, &host_set);
-  bool is_wildcard_set_known = static_tryFindFirstAnswerWithCaaRecords(answers, 1, question_count, &wildcard_set);
+  DnsAppliedCaaRecordSet_t host_set;
+  DnsAppliedCaaRecordSet_t wildcard_set;
+  dns_findAppliedCaaRecordSet(&climb, 0, &host_set);
+  dns_findAppliedCaaRecordSet(&climb, 1, &wildcard_set);
+  bool is_host_set_known     = host_set.m_status     == DNS_APPLIED_CAA_RECORD_SET_KNOWN;
+  bool is_wildcard_set_known = wildcard_set.m_status == DNS_APPLIED_CAA_RECORD_SET_KNOWN;
   bool needs_host_set        = false;
   bool needs_wildcard_set    = false;
   for (int i = 0; i < list->m_issuerCount; i++)
@@ -382,32 +374,7 @@ static void static_judgeCertIssuers(const char* host, const char* registered_dom
   }
 
   if ((is_host_set_known || !needs_host_set) && (is_wildcard_set_known || !needs_wildcard_set))
-    value->m_hasValue = watchlist_cert_search_tryWriteCertIssuers(list, host_set, wildcard_set, &value->m_value);
-  
-  for (int i = 0; i < question_count; i++)
-    dns_answerFree(&answers[i]);
-}
+    value->m_hasValue = watchlist_cert_search_tryWriteCertIssuers(list, host_set.mp_answer, wildcard_set.mp_answer, &value->m_value);
 
-static bool static_tryFindFirstAnswerWithCaaRecords(const DnsAnswer_t* answers, int first_index, int answer_count, const DnsAnswer_t** set_out)
-{
-  *set_out = NULL;
-  for (int i = first_index; i < answer_count; i++)
-  {
-    if (answers[i].m_status == DNS_ANSWER_OK && answers[i].m_recordCount > 0)
-    {
-      *set_out = &answers[i];
-      return true;
-    }
-    if (answers[i].m_status != DNS_ANSWER_OK && answers[i].m_status != DNS_ANSWER_NXDOMAIN)
-      return false;
-  }
-  return true;
-}
-
-static int static_countCaaNames(const char* host, const char* registered_domain)
-{
-  int name_count = 1;
-  for (const char* name = host; name != registered_domain; name = strchr(name, '.') + 1)
-    name_count++;
-  return name_count;
+  dns_caaClimbFree(&climb);
 }

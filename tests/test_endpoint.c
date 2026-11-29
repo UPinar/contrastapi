@@ -685,7 +685,7 @@ void test_output_schema_rule_walk_refuses_each_shape_outside_the_rules(void)
   TEST_ASSERT_EQUAL_STRING("additionalProperties is not a schema object", static_ruleViolationOf(R"({"type":"object","additionalProperties":true})"));
 }
 
-#define HEALTH_DESCRIPTION_MAX_LEN 240
+#define HEALTH_DESCRIPTION_MAX_LEN 640
 
 void test_health_description_names_last_synced_within_the_cap(void)
 {
@@ -717,13 +717,13 @@ void test_only_record_lookups_carry_a_not_found_message(void)
     const char* mp_message;
   } expected[] = {
     { "/cve_lookup/",     "CVE not found" },
-    { "/cve_products/",   "CVE not found" },
-    { "/kev_lookup/",     "KEV entry not found" },
+    { "/cve_products/",   "CVE not found; cve_lookup tells whether CVE.org has published, reserved or rejected it" },
+    { "/kev_lookup/",     "KEV entry not found; for the CVE record, call cve_lookup" },
     { "/cwe_lookup/",     "CWE not found" },
-    { "/cve_risk_score/", "CVE not found" },
-    { "/dns_lookup/",     "domain does not exist" },
+    { "/cve_risk_score/", "CVE not found; cve_lookup tells whether CVE.org has published, reserved or rejected it" },
+    { "/dns_lookup/",     "domain does not exist; whois_lookup tells whether it is registered" },
     { "/dns_takeover_check/", "hostname does not exist" },
-    { "/email_auth_check/",   "domain does not exist" },
+    { "/email_auth_check/",   "domain does not exist; whois_lookup tells whether it is registered" },
     { "/ssl_check/",          "hostname does not exist" },
     { "/whois_lookup/",       "domain is not registered" },
     { "/asn_lookup/",         "AS not found" },
@@ -933,7 +933,7 @@ void test_every_row_fits_the_params_union(void)
     TEST_ASSERT_TRUE_MESSAGE(endpoints[i].m_paramsSize <= sizeof(EndpointAnyParams_t), endpoints[i].mp_httpPath);
 }
 
-void test_mcp_tool_description_ends_with_a_price_other_than_one(void)
+void test_mcp_tool_description_names_a_price_other_than_one(void)
 {
   static const char* const bulk_sentences[][2] = {
     { "cve_lookup_bulk",    " Costs 1 credit per CVE ID looked up, at least 1."  },
@@ -978,11 +978,10 @@ void test_mcp_tool_description_ends_with_a_price_other_than_one(void)
     else
       written = snprintf(sentence, sizeof(sentence), " Costs %u credits.", endpoint->m_creditCost);
     TEST_ASSERT_TRUE_MESSAGE(written > 0 && (size_t)written < sizeof(sentence), endpoint->mp_mcpToolName);
-    size_t description_len = strlen(description);
-    size_t sentence_len    = (size_t)written;
-    TEST_ASSERT_TRUE_MESSAGE(description_len > sentence_len, endpoint->mp_mcpToolName);
-    TEST_ASSERT_EQUAL_STRING_MESSAGE(sentence, description + description_len - sentence_len, endpoint->mp_mcpToolName);
-    TEST_ASSERT_TRUE_MESSAGE(price_hit == description + description_len - sentence_len + 1, endpoint->mp_mcpToolName);
+    const char* sentence_hit = strstr(description, sentence);
+    TEST_ASSERT_NOT_NULL_MESSAGE(sentence_hit, endpoint->mp_mcpToolName);
+    TEST_ASSERT_TRUE_MESSAGE(price_hit == sentence_hit + 1, endpoint->mp_mcpToolName);
+    TEST_ASSERT_NULL_MESSAGE(strstr(price_hit + 1, "Costs "), endpoint->mp_mcpToolName);
     priced_count++;
   }
   TEST_ASSERT_EQUAL_size_t(bulk_sentence_count, bulk_count);
@@ -8127,7 +8126,7 @@ void test_HEADERSCHECKRun_names_why_each_fetch_failed(void)
     { HTTP_ERROR_TIMEOUT,        ENDPOINT_RUN_TARGET_UNREACHABLE, "the site did not answer in time: a connection may take 2000 ms, and the whole fetch 5000 ms" },
     { HTTP_ERROR_RESOLVE,        ENDPOINT_RUN_TARGET_UNREACHABLE, "the host name did not resolve" },
     { HTTP_ERROR_CONNECT,        ENDPOINT_RUN_TARGET_UNREACHABLE, "no address of the site took a connection on port 443" },
-    { HTTP_ERROR_TLS,            ENDPOINT_RUN_TARGET_UNREACHABLE, "the TLS handshake with the site failed, or its certificate did not verify; /ssl_check shows why" },
+    { HTTP_ERROR_TLS,            ENDPOINT_RUN_TARGET_UNREACHABLE, "the TLS handshake with the site failed, or its certificate did not verify; call ssl_check to see why" },
     { HTTP_ERROR_BODY_TOO_LARGE, ENDPOINT_RUN_UPSTREAM_ERROR,     NULL },
     { HTTP_ERROR_BLOCKED,        ENDPOINT_RUN_REFUSED,            "hostname resolves to an address that is not globally reachable" },
     { HTTP_ERROR_OTHER,          ENDPOINT_RUN_UPSTREAM_ERROR,     NULL },
@@ -8487,7 +8486,7 @@ void test_WELLKNOWNRun_names_why_each_fetch_failed(void)
     { HTTP_ERROR_TIMEOUT,        ENDPOINT_RUN_TARGET_UNREACHABLE, "the site did not answer in time: a connection may take 2000 ms, and the whole fetch 5000 ms" },
     { HTTP_ERROR_RESOLVE,        ENDPOINT_RUN_TARGET_UNREACHABLE, "the host name did not resolve" },
     { HTTP_ERROR_CONNECT,        ENDPOINT_RUN_TARGET_UNREACHABLE, "no address of the site took a connection on port 443" },
-    { HTTP_ERROR_TLS,            ENDPOINT_RUN_TARGET_UNREACHABLE, "the TLS handshake with the site failed, or its certificate did not verify; /ssl_check shows why" },
+    { HTTP_ERROR_TLS,            ENDPOINT_RUN_TARGET_UNREACHABLE, "the TLS handshake with the site failed, or its certificate did not verify; call ssl_check to see why" },
     { HTTP_ERROR_BODY_TOO_LARGE, ENDPOINT_RUN_UPSTREAM_ERROR,     NULL },
     { HTTP_ERROR_BLOCKED,        ENDPOINT_RUN_REFUSED,            "hostname resolves to an address that is not globally reachable" },
     { HTTP_ERROR_OTHER,          ENDPOINT_RUN_UPSTREAM_ERROR,     NULL },
@@ -9113,7 +9112,7 @@ void test_REDIRECTCHAINRun_names_why_the_first_request_failed(void)
     { HTTP_ERROR_TIMEOUT,        ENDPOINT_RUN_TARGET_UNREACHABLE, "the site did not answer in time: a connection may take 2000 ms, and the whole fetch 5000 ms" },
     { HTTP_ERROR_RESOLVE,        ENDPOINT_RUN_TARGET_UNREACHABLE, "the host name did not resolve" },
     { HTTP_ERROR_CONNECT,        ENDPOINT_RUN_TARGET_UNREACHABLE, "no address of the host took a connection on the port of the url" },
-    { HTTP_ERROR_TLS,            ENDPOINT_RUN_TARGET_UNREACHABLE, "the TLS handshake with the site failed, or its certificate did not verify; /ssl_check shows why" },
+    { HTTP_ERROR_TLS,            ENDPOINT_RUN_TARGET_UNREACHABLE, "the TLS handshake with the site failed, or its certificate did not verify; call ssl_check to see why" },
     { HTTP_ERROR_BLOCKED,        ENDPOINT_RUN_REFUSED,            "hostname resolves to an address that is not globally reachable" },
     { HTTP_ERROR_BODY_TOO_LARGE, ENDPOINT_RUN_UPSTREAM_ERROR,     NULL },
     { HTTP_ERROR_OTHER,          ENDPOINT_RUN_UPSTREAM_ERROR,     NULL },
@@ -9405,7 +9404,7 @@ int main(void)
   RUN_TEST(test_params_write_inside_their_params_struct);
   RUN_TEST(test_every_row_fits_the_params_union);
   RUN_TEST(test_appendSchemaBounds_prints_each_bound_as_its_exact_double);
-  RUN_TEST(test_mcp_tool_description_ends_with_a_price_other_than_one);
+  RUN_TEST(test_mcp_tool_description_names_a_price_other_than_one);
   RUN_TEST(test_price_is_flat_or_counts_the_ids_of_an_accepted_read);
   RUN_TEST(test_isPartialChargeAllowed_only_on_the_bulk_rows);
   RUN_TEST(test_every_bulk_ids_row_costs_one_credit);

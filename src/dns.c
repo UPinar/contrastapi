@@ -17,6 +17,7 @@
 
 #include "dns.h"
 #include "bytes.h"
+#include "etld.h"
 #include "ipguard.h"
 #include "monotonic.h"
 #include "validate.h"
@@ -362,6 +363,134 @@ void dns_DNSLOOKUPRecordFree(DNSLOOKUPRecord_t* record)
   free(record->mp_nonPublicAddresses);
   record->mp_nonPublicAddresses = NULL;
   record->m_nonPublicAddressCount = 0;
+}
+
+int dns_countCaaClimbNames(const char* host)
+{
+  if (strnlen(host, VALIDATE_DOMAIN_NAME_MAX_LEN + 1) > VALIDATE_DOMAIN_NAME_MAX_LEN)
+    return DNS_CAA_CLIMB_MAX_NAME_COUNT + 1;
+
+  const char* registered_domain = etld_findPlusOne(host);
+  if (registered_domain == NULL)
+    return 1;
+
+  int name_count = 1;
+  for (const char* name = host; name != registered_domain; name = strchr(name, '.') + 1)
+    name_count++;
+  return name_count;
+}
+
+DnsCaaClimbStatus_t dns_askCaaClimb(const char* host, int deadline_ms, DnsCaaClimb_t* climb_out)
+{
+  memset(climb_out, 0, sizeof(*climb_out));
+
+  if (dns_countCaaClimbNames(host) > DNS_CAA_CLIMB_MAX_NAME_COUNT)
+  {
+    climb_out->m_status = DNS_CAA_CLIMB_TOO_MANY_NAMES;
+    return climb_out->m_status;
+  }
+
+  for (size_t i = 0; host[i] != '\0'; i++)
+    climb_out->ma_host[i] = (char)tolower((unsigned char)host[i]);
+
+  const char* registered_domain = etld_findPlusOne(climb_out->ma_host);
+  if (registered_domain == NULL)
+    registered_domain = climb_out->ma_host;
+
+  for (const char* name = climb_out->ma_host; name != registered_domain; name = strchr(name, '.') + 1)
+    climb_out->ma_questions[climb_out->m_nameCount++] = (DnsQuestion_t){ .mp_domainName = name, .m_type = DNS_RECORD_TYPE_CAA };
+  climb_out->ma_questions[climb_out->m_nameCount++] = (DnsQuestion_t){ .mp_domainName = registered_domain, .m_type = DNS_RECORD_TYPE_CAA };
+
+  if (deadline_ms > 0)
+    dns_askQuestions(climb_out->ma_questions, climb_out->m_nameCount, deadline_ms, climb_out->ma_answers);
+  else
+  {
+    for (int i = 0; i < climb_out->m_nameCount; i++)
+      climb_out->ma_answers[i].m_status = DNS_ANSWER_TIMEOUT;
+  }
+
+
+  climb_out->m_status = DNS_CAA_CLIMB_ASKED;
+  return climb_out->m_status;
+}
+
+void dns_findAppliedCaaRecordSet(const DnsCaaClimb_t* climb, int first_index, DnsAppliedCaaRecordSet_t* set_out)
+{
+  memset(set_out, 0, sizeof(*set_out));
+  set_out->m_status = DNS_APPLIED_CAA_RECORD_SET_KNOWN;
+
+  if (climb->m_status == DNS_CAA_CLIMB_TOO_MANY_NAMES)
+  {
+    set_out->m_status = DNS_APPLIED_CAA_RECORD_SET_TOO_MANY_NAMES;
+    return;
+  }
+
+  for (int i = first_index; i < climb->m_nameCount; i++)
+  {
+    const DnsAnswer_t* answer = &climb->ma_answers[i];
+    if (answer->m_status == DNS_ANSWER_OK && answer->m_recordCount > 0)
+    {
+      set_out->mp_answer = answer;
+      set_out->mp_domain = climb->ma_questions[i].mp_domainName;
+      return;
+    }
+    else if (answer->m_status != DNS_ANSWER_OK && answer->m_status != DNS_ANSWER_NXDOMAIN)
+    {
+      set_out->m_status             = DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED;
+      set_out->m_failedAnswerStatus = answer->m_status;
+      return;
+    }
+  }
+}
+
+void dns_caaClimbFree(DnsCaaClimb_t* climb)
+{
+  for (int i = 0; i < climb->m_nameCount; i++)
+    dns_answerFree(&climb->ma_answers[i]);
+  climb->m_nameCount = 0;
+}
+
+DnsLookupStatus_t dns_lookupDomainAndAppliedCaa(const char* domain, DNSLOOKUPRecord_t* record_out, DnsCaaClimb_t* climb_out, DnsAppliedCaaRecordSet_t* applied_caa_out)
+{
+  memset(climb_out, 0, sizeof(*climb_out));
+  memset(applied_caa_out, 0, sizeof(*applied_caa_out));
+
+  int64_t           deadline_at = monotonic_nowMs() + DNS_LOOKUP_DEADLINE_MS;
+  DnsLookupStatus_t status      = dns_lookupDomain(domain, record_out);
+  if (status != DNS_LOOKUP_OK)
+    return status;
+
+  const DnsAnswer_t* own_answer = &record_out->ma_answers[DNS_RECORD_TYPE_CAA];
+  applied_caa_out->m_status = DNS_APPLIED_CAA_RECORD_SET_KNOWN;
+  if (own_answer->m_status == DNS_ANSWER_OK && own_answer->m_recordCount > 0)
+  {
+    applied_caa_out->mp_answer = own_answer;
+    applied_caa_out->mp_domain = record_out->ma_domain;
+    return DNS_LOOKUP_OK;
+  }
+  else if (own_answer->m_status != DNS_ANSWER_OK && own_answer->m_status != DNS_ANSWER_NXDOMAIN)
+  {
+    applied_caa_out->m_status             = DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED;
+    applied_caa_out->m_failedAnswerStatus = own_answer->m_status;
+    return DNS_LOOKUP_OK;
+  }
+
+  const char* registered_domain = etld_findPlusOne(record_out->ma_domain);
+  if (registered_domain == NULL || registered_domain == record_out->ma_domain)
+    return DNS_LOOKUP_OK;
+
+  const char* parent = strchr(record_out->ma_domain, '.') + 1;
+  if (dns_countCaaClimbNames(parent) > DNS_LOOKUP_CAA_MAX_PARENT_COUNT)
+  {
+    applied_caa_out->m_status = DNS_APPLIED_CAA_RECORD_SET_TOO_MANY_NAMES;
+    return DNS_LOOKUP_OK;
+  }
+
+  dns_askCaaClimb(parent, (int)(deadline_at - monotonic_nowMs()), climb_out);
+  dns_findAppliedCaaRecordSet(climb_out, 0, applied_caa_out);
+  if (applied_caa_out->m_status == DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED && applied_caa_out->m_failedAnswerStatus == DNS_ANSWER_NO_MEMORY)
+    return DNS_LOOKUP_NO_MEMORY;
+  return DNS_LOOKUP_OK;
 }
 
 DnsLookupStatus_t dns_checkTakeover(const char* hostname, DNSTAKEOVERCHECKRecord_t* record_out)

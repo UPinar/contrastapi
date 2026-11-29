@@ -27,7 +27,7 @@
 #define HEADER_FETCH_RESOLVE_FAILED_MESSAGE  "the host name did not resolve"
 #define HEADER_FETCH_CONNECT_FAILED_MESSAGE  "no address of the site took a connection on port " MACRO_STR(HEADER_FETCH_PORT)
 #define HEADER_FETCH_TIMEOUT_MESSAGE         "the site did not answer in time: a connection may take " MACRO_STR(HTTP_CONNECT_TIMEOUT_MS) " ms, and the whole fetch " MACRO_STR(HEADER_FETCH_DEADLINE_MS) " ms"
-#define HEADER_FETCH_TLS_FAILED_MESSAGE      "the TLS handshake with the site failed, or its certificate did not verify; /ssl_check shows why"
+#define HEADER_FETCH_TLS_FAILED_MESSAGE      "the TLS handshake with the site failed, or its certificate did not verify; call ssl_check to see why"
 
 #define HEADER_FETCH_URL_UNPARSABLE_MESSAGE               "url is not a valid http or https URL"
 #define HEADER_FETCH_URL_USER_INFO_MESSAGE                "url must not carry a user name or a password"

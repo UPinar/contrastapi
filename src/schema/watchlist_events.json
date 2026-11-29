@@ -388,7 +388,7 @@
           "poc_count"
         ]
       },
-      "description": "It holds the facts of each CVE the page names, keyed by CVE id, as they are now. The CVE aliases of the advisories are here too. Use them to pick the next step without another call. in_kev and kev_patch_deadline say whether CISA KEV lists the CVE and by when to patch. known_ransomware, has_metasploit and poc_count say how it is exploited, and risk_score ranks it."
+      "description": "It holds the facts of each CVE the page names, keyed by CVE id, as they are now. The CVE aliases of the advisories are here too. Use them to pick the next step without another call. in_kev and kev_patch_deadline say whether CISA KEV lists the CVE and by when to patch. known_ransomware, has_metasploit and poc_count say how it is exploited, and risk_score ranks it. poc_count counts only the references that NVD or the CNA tag Exploit, not the GitHub PoC repositories that cve_exploit lists from PoC-in-GitHub."
     },
     "domains": {
       "type": "object",

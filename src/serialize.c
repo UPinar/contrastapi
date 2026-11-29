@@ -34,7 +34,7 @@ static const char* const CVELOOKUP_SSVC_LEVEL_KEYS[SSVC_MISSION_WELLBEING_LEVEL_
 
 #define IMAGEINSPECT_INDICATOR_NOTE "An indicator is a sign, not proof. Metadata is easy to write, to edit and to strip, and absent metadata is not a sign of forgery."
 
-#define CVE_PRODUCT_FILTER_NOTE "This filter matches names exactly. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find other spellings."
+#define CVE_PRODUCT_FILTER_NOTE "This filter matches names exactly, in lower case with _ for a space. It can miss a CVE whose CNA spelled the vendor or product another way. Use cpe_search to find the names."
 
 #define EPSSRISERS_WINDOW_NOTE "EPSS history holds no day that can start this window yet"
 
@@ -1395,10 +1395,37 @@ static void static_DNSLOOKUPWriteSummary(const DNSLOOKUPRecord_t* record, JsonBu
   jsonbuf_appendFormat(json_buf, "\"");
 }
 
-void serialize_DNSLOOKUP_response(const DNSLOOKUPRecord_t* record, JsonBuf_t* json_buf)
+static void static_DNSLOOKUPWriteAppliedCaa(const DnsAppliedCaaRecordSet_t* applied_caa, JsonBuf_t* json_buf)
 {
-  assert(record   != NULL);
-  assert(json_buf != NULL);
+  switch (applied_caa->m_status)
+  {
+    case DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED:
+      jsonbuf_appendFormat(json_buf, R"("applied_caa":{"available":false,"reason":"%s"},)", static_DNSLOOKUPReason(applied_caa->m_failedAnswerStatus));
+      return;
+    case DNS_APPLIED_CAA_RECORD_SET_TOO_MANY_NAMES:
+      jsonbuf_appendFormat(json_buf, R"("applied_caa":{"available":false,"reason":"too_many_names"},)");
+      return;
+    case DNS_APPLIED_CAA_RECORD_SET_KNOWN:
+      break;
+  }
+
+  if (applied_caa->mp_answer == NULL)
+  {
+    jsonbuf_appendFormat(json_buf, R"("applied_caa":{"available":true,"record_name":null,"records":null},)");
+    return;
+  }
+  jsonbuf_appendFormat(json_buf, R"("applied_caa":{"available":true,"record_name":")");
+  jsonbuf_appendEscaped(json_buf, applied_caa->mp_domain);
+  jsonbuf_appendFormat(json_buf, R"(","records":)");
+  static_DNSLOOKUPWriteRecords(DNS_RECORD_TYPE_CAA, applied_caa->mp_answer, json_buf);
+  jsonbuf_appendFormat(json_buf, "},");
+}
+
+void serialize_DNSLOOKUP_response(const DNSLOOKUPRecord_t* record, const DnsAppliedCaaRecordSet_t* applied_caa, JsonBuf_t* json_buf)
+{
+  assert(record      != NULL);
+  assert(applied_caa != NULL);
+  assert(json_buf    != NULL);
 
   jsonbuf_appendFormat(json_buf, R"({"domain":")");
   jsonbuf_appendEscaped(json_buf, record->ma_domain);
@@ -1426,7 +1453,9 @@ void serialize_DNSLOOKUP_response(const DNSLOOKUPRecord_t* record, JsonBuf_t* js
     unavailable_count++;
   }
 
-  jsonbuf_appendFormat(json_buf, R"(},"non_public_addresses":[)");
+  jsonbuf_appendFormat(json_buf, "},");
+  static_DNSLOOKUPWriteAppliedCaa(applied_caa, json_buf);
+  jsonbuf_appendFormat(json_buf, R"("non_public_addresses":[)");
   for (int i = 0; i < record->m_nonPublicAddressCount; i++)
   {
     jsonbuf_appendFormat(json_buf, i > 0 ? ",\"" : "\"");

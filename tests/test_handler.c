@@ -231,7 +231,12 @@ void test_rate_limited_429_names_the_upgrade_url(void)
   static_callRefusal(REFUSAL_RATE_LIMITED, NULL, 61, true, buf, sizeof(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 429 Too Many Requests\r\n"));
   TEST_ASSERT_NOT_NULL(strstr(buf, "\r\nRetry-After: 61\r\n"));
-  TEST_ASSERT_EQUAL_STRING("{\"error\":{\"code\":\"rate_limited\",\"message\":\"rate limit exceeded\",\"retry_after_seconds\":61,"
+  TEST_ASSERT_EQUAL_STRING("{\"error\":{\"code\":\"rate_limited\",\"message\":\"rate limit exceeded: retry in 1:01 (61 seconds), or buy a Pro key at https://api.contrastcyber.com/pricing\",\"retry_after_seconds\":61,"
+                           "\"upgrade_url\":\"https://api.contrastcyber.com/pricing\"}}\n", static_bodyOf(buf));
+
+  static_callRefusal(REFUSAL_RATE_LIMITED, NULL, 4294967295u, true, buf, sizeof(buf));
+  TEST_ASSERT_NOT_NULL(strstr(buf, "\r\nRetry-After: 4294967295\r\n"));
+  TEST_ASSERT_EQUAL_STRING("{\"error\":{\"code\":\"rate_limited\",\"message\":\"rate limit exceeded: retry in 71582788:15 (4294967295 seconds), or buy a Pro key at https://api.contrastcyber.com/pricing\",\"retry_after_seconds\":4294967295,"
                            "\"upgrade_url\":\"https://api.contrastcyber.com/pricing\"}}\n", static_bodyOf(buf));
 }
 
@@ -333,13 +338,13 @@ void test_mcp_rate_limited_429_names_the_upgrade_url(void)
   static_callRefusal(REFUSAL_RATE_LIMITED, "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/list\"}", 42, true, buf, sizeof(buf));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(buf, "HTTP/1.1 429 Too Many Requests\r\n"), buf);
   TEST_ASSERT_NOT_NULL(strstr(buf, "\r\nRetry-After: 42\r\n"));
-  TEST_ASSERT_EQUAL_STRING("{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32000,\"message\":\"rate limit exceeded: retry in 42 seconds\","
+  TEST_ASSERT_EQUAL_STRING("{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32000,\"message\":\"rate limit exceeded: retry in 0:42 (42 seconds), or buy a Pro key at https://api.contrastcyber.com/pricing\","
                            "\"data\":{\"retry_after_seconds\":42,\"upgrade_url\":\"https://api.contrastcyber.com/pricing\"}}}", static_bodyOf(buf));
 
   static_callRefusal(REFUSAL_RATE_LIMITED, "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/list\"}", 4294967295u, true, buf, sizeof(buf));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(buf, "HTTP/1.1 429 Too Many Requests\r\n"), buf);
   TEST_ASSERT_NOT_NULL(strstr(buf, "\r\nRetry-After: 4294967295\r\n"));
-  TEST_ASSERT_EQUAL_STRING("{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32000,\"message\":\"rate limit exceeded: retry in 4294967295 seconds\","
+  TEST_ASSERT_EQUAL_STRING("{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32000,\"message\":\"rate limit exceeded: retry in 71582788:15 (4294967295 seconds), or buy a Pro key at https://api.contrastcyber.com/pricing\","
                            "\"data\":{\"retry_after_seconds\":4294967295,\"upgrade_url\":\"https://api.contrastcyber.com/pricing\"}}}", static_bodyOf(buf));
 }
 
@@ -427,7 +432,7 @@ void test_HEALTH_no_db_answers_503(void)
   static_runEndpointWithQuery("/health", "", buf, sizeof(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 503 Service Unavailable\r\n"));
   TEST_ASSERT_NOT_NULL(strstr(buf, "\r\nRetry-After: 5\r\n"));
-  TEST_ASSERT_NOT_NULL(strstr(buf, "{\"status\":\"unavailable\",\"version\":\"2.3.5\",\"db\":null,\"credits\":{\"charged\":4294967295}}"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, "{\"status\":\"unavailable\",\"version\":\"2.3.6\",\"db\":null,\"credits\":{\"charged\":4294967295}}"));
 }
 
 void test_CVELOOKUP_null_param_400(void)
@@ -453,13 +458,13 @@ void test_CVELOOKUP_invalid_format_400(void)
   char buf[RESP_BUF];
   static_runEndpointWithPathSegment("/cve_lookup/", "not-a-cve", buf, sizeof(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 400 Bad Request\r\n"));
-  TEST_ASSERT_NOT_NULL(strstr(buf, "{\"error\":{\"code\":\"invalid_cve_id\",\"message\":\"CVE ID must be CVE-YYYY-NNNN[N...]\"}}"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, "{\"error\":{\"code\":\"invalid_cve_id\",\"message\":\"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search.\"}}"));
 }
 
 void test_CVELOOKUP_id_refusal_precedes_query_refusal(void)
 {
   static const struct { const char* mp_id; const char* mp_body; } cases[] = {
-    { "not-a-cve", "{\"error\":{\"code\":\"invalid_cve_id\",\"message\":\"CVE ID must be CVE-YYYY-NNNN[N...]\"}}" },
+    { "not-a-cve", "{\"error\":{\"code\":\"invalid_cve_id\",\"message\":\"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search.\"}}" },
     { "",          "{\"error\":{\"code\":\"bad_request\",\"message\":\"missing CVE ID\"}}" },
     { NULL,        "{\"error\":{\"code\":\"bad_request\",\"message\":\"missing CVE ID\"}}" },
   };

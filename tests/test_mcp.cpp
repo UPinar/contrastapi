@@ -796,7 +796,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["status","version","db","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"Operations","com.contrastcyber/credits":{"per_call":0}}})json",
-    R"json({"name":"cve_lookup","title":"CVE Lookup","description":"Full CVE record by ID (CVSS, EPSS, KEV, CWE, references, CISA SSVC, Nuclei templates), with the optional GitHub Security Advisory. Call the cve_products tool for every affected product. Unknown impact? Read ssvc.mission_wellbeing.high.",)json"
+    R"json({"name":"cve_lookup","title":"CVE Lookup","description":"Full CVE record by ID (CVSS, EPSS, KEV, CWE, references, CISA SSVC, Nuclei templates), with the optional GitHub Security Advisory. Call the cve_products tool for every affected product. Unknown impact? Read ssvc.mission_wellbeing.high. Is there public exploit code? Call cve_exploit. What else hits this product? Call product_exposure. Is my package version affected? Call package_check. What is the weakness? Call cwe_lookup. Will the CVE's scores, KEV entry or exploits change? Watch it: call watchlist_edit with endpoint cve_lookup (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID, e.g. CVE-2021-44228"},)json"
       R"json("include_ghsa":{"type":"boolean","description":"Add the GitHub Security Advisory of the CVE, from the local copy of the GitHub Advisory Database"})json"
@@ -838,7 +838,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["cve_id","severity","cvss_v3","cvss_v3_vector","cvss_v3_source","cvss_v4","cvss_v4_vector","cvss_v4_source","published_time","epss_score","epss_percentile","cwe_id","cwe_source","cwes","in_kev","kev_date_added","vulnerability_status","affected_products","affected_product_count","product_count_by_vendor","refs","ref_count","poc_count","vendor_advisory_count","epss_trend","cve_tags","has_metasploit_module","metasploit_module_count","nuclei_templates","description","ransomware_campaign","ssvc","ghsa","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cve_lookup_bulk","title":"Bulk CVE Lookup","description":"Look up many CVEs at once, each with the fields of cve_lookup. Ids beyond the remaining credits come back in not_processed. Costs 1 credit per CVE ID looked up, at least 1.",)json"
+    R"json({"name":"cve_lookup_bulk","title":"Bulk CVE Lookup","description":"Look up many CVEs at once, each with the fields of cve_lookup. Ids beyond the remaining credits come back in not_processed. Costs 1 credit per CVE ID looked up, at least 1. Which of them to fix first? Call cve_triage_bulk (1 credit each, up to 50).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("cve_ids":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":50,"description":"CVE IDs"})json"
       R"json(},"required":["cve_ids"],"additionalProperties":false})json"
@@ -853,11 +853,11 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["total","processed","successful","skipped","failed","not_processed","results","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_item":1,"min":1}}})json",
-    R"json({"name":"cve_products","title":"CVE Affected Products","description":"The products a CVE affects, one page at a time, with the vulnerable products first. The vendor and product arguments keep only the products with that exact name. For the CVEs of one product, call cve_search.",)json"
+    R"json({"name":"cve_products","title":"CVE Affected Products","description":"The products a CVE affects, one page at a time, with the vulnerable products first. The vendor and product arguments keep only the products with that exact name. For the CVEs of one product, call cve_search. How exposed is a product overall, and is its version still supported? Call product_exposure.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID, e.g. CVE-2021-44228"},)json"
-      R"json("vendor":{"type":"string","maxLength":128,"description":"Exact vendor name, as affected_products writes it"},)json"
-      R"json("product":{"type":"string","maxLength":128,"description":"Exact product name, as affected_products writes it"},)json"
+      R"json("vendor":{"type":"string","maxLength":128,"description":"Exact lower-case vendor name, as cve_lookup lists it in affected_products"},)json"
+      R"json("product":{"type":"string","maxLength":128,"description":"Exact lower-case product name, as cve_lookup lists it in affected_products"},)json"
       R"json("limit":{"type":"integer","minimum":1,"maximum":50,"default":20,"description":"Products per page"},)json"
       R"json("offset":{"type":"integer","minimum":0,"default":0,"description":"Products to skip; pass next_offset of the previous page"})json"
       R"json(},"required":["cve_id"],"additionalProperties":false})json"
@@ -871,7 +871,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["cve_id","total","limit","offset","next_offset","results","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cve_search","title":"CVE Search","description":"Search CVEs by severity, CWE, CVSS, EPSS, CISA KEV, ransomware use, Nuclei template, vendor, product and publish date, one page at a time. Call the cve_lookup tool for a full record, and the cpe_search tool to find the names.",)json"
+    R"json({"name":"cve_search","title":"CVE Search","description":"Search CVEs by severity, CWE, CVSS, EPSS, CISA KEV, ransomware use, Nuclei template, vendor, product and publish date, one page at a time. Call the cve_lookup tool for a full record, and the cpe_search tool to find the names. Which of the found CVEs to fix first? Call cve_triage_bulk (1 credit each, up to 50). A vendor's CVEs ranked by risk? Call cve_triage. Will a CVE that meets the search be added or change? Watch it: call watchlist_edit with endpoint cve_search (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("severity":{"type":"string","enum":["CRITICAL","HIGH","MEDIUM","LOW","NONE"],"maxLength":16,"description":"CVSS severity: CRITICAL, HIGH, MEDIUM, LOW or NONE, from the v3 rating when the CVE has one"},)json"
       R"json("vendor":{"type":"string","maxLength":128,"description":"Exact vendor name as cpe_search lists it, e.g. apache"},)json"
@@ -900,7 +900,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["total","limit","offset","next_offset","results","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cve_leading","title":"Leading CVEs by EPSS","description":"List the CVEs most likely to be exploited, by EPSS score (the probability of exploitation in the next 30 days), with a verdict on the top score. To rank by composite risk score, call the cve_triage tool.",)json"
+    R"json({"name":"cve_leading","title":"Leading CVEs by EPSS","description":"List the CVEs most likely to be exploited, by EPSS score (the probability of exploitation in the next 30 days), with a verdict on the top score. To rank by composite risk score, call the cve_triage tool. Which scores are rising now? Call epss_risers. Is there public exploit code for one? Call cve_exploit.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("vendor":{"type":"string","maxLength":128,"description":"Exact vendor name as cpe_search lists it, e.g. apache"},)json"
       R"json("product":{"type":"string","maxLength":128,"description":"Exact product name as cpe_search lists it, e.g. log4j"},)json"
@@ -922,7 +922,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["count","total","limit","verdict","summary","results","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"kev_lookup","title":"CISA KEV Lookup","description":"CISA KEV entry of a CVE: required action, patch deadline, ransomware use. A removed CVE gives in_kev false, a never-listed one the tool error \"KEV entry not found\". Full CVE record: cve_lookup. CVEs in KEV now: cve_search with in_kev=true.",)json"
+    R"json({"name":"kev_lookup","title":"CISA KEV Lookup","description":"CISA KEV entry of a CVE: required action, patch deadline, ransomware use. A removed CVE gives in_kev false, a never-listed one the tool error \"KEV entry not found\". Full CVE record: cve_lookup. CVEs in KEV now: cve_search with in_kev=true. How exposed is the product, and is it still supported? Find its CPE names with cpe_search, then call product_exposure. Is the exploit code public? Call cve_exploit. Will the KEV entry change? Watch it: call watchlist_edit with endpoint kev_lookup (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID"})json"
       R"json(},"required":["cve_id"],"additionalProperties":false})json"
@@ -943,7 +943,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["cve_id","in_kev","date_added","vendor_project","product","patch_deadline","required_action","known_ransomware_use","vulnerability_name","short_description","notes","cwes","date_removed","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cwe_lookup","title":"CWE Lookup","description":"CWE weakness details (description, mitigations, examples, OWASP Top 10 category in 2021 and 2025), with how many CVEs and CISA KEV entries name it. To list them, call the cve_search tool with its cwe_id argument.",)json"
+    R"json({"name":"cwe_lookup","title":"CWE Lookup","description":"CWE weakness details (description, mitigations, examples, OWASP Top 10 category in 2021 and 2025), with how many CVEs and CISA KEV entries name it. To list them, call the cve_search tool with its cwe_id argument; add in_kev=true for the exploited ones. Broader weakness? Call cwe_lookup with parent_cwe.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("cwe_id":{"type":"string","maxLength":16,"description":"CWE ID, e.g. CWE-79"})json"
       R"json(},"required":["cwe_id"],"additionalProperties":false})json"
@@ -967,7 +967,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["cwe_id","name","abstraction","status","description","extended_description","likelihood_of_exploit","mitigations","examples","parent_cwe","owasp_top10","cve_count","kev_count","avg_cvss","avg_epss","updated_at","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cve_risk_score","title":"CVE Risk Score","description":"Composite risk score of a CVE, 0-100, for patch priority. It reads EPSS, CISA KEV, Metasploit, CVSS, NVD and CNA exploit references, and ExploitDB. has_public_poc is null when no source names an exploit. For many CVEs, call cve_triage_bulk.",)json"
+    R"json({"name":"cve_risk_score","title":"CVE Risk Score","description":"Composite risk score of a CVE, 0-100, for patch priority. It reads EPSS, CISA KEV, Metasploit, CVSS, NVD and CNA exploit references, and ExploitDB. has_public_poc is null when no source names an exploit. For many CVEs, call cve_triage_bulk (1 credit each, up to 50). Where is the public exploit code? Call cve_exploit.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID"})json"
       R"json(},"required":["cve_id"],"additionalProperties":false})json"
@@ -979,7 +979,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["score","label","has_public_poc","components","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cve_exploit","title":"CVE Exploit Intelligence","description":"Public exploit intelligence (GitHub PoCs, Metasploit, NVD and CNA exploit references, ExploitDB). GitHub PoC repositories are listed but not counted as proof of a public exploit. For a single patch-priority score, call cve_risk_score.",)json"
+    R"json({"name":"cve_exploit","title":"CVE Exploit Intelligence","description":"Public exploit intelligence (GitHub PoCs, Metasploit, NVD and CNA exploit references, ExploitDB). GitHub PoC repositories are listed but not counted as proof of a public exploit. For a single patch-priority score, call cve_risk_score. Which products does the exploited CVE hit? Call cve_products. Will new exploit code appear? Watch it: call watchlist_edit with endpoint cve_exploit (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID"})json"
       R"json(},"required":["cve_id"],"additionalProperties":false})json"
@@ -992,7 +992,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["cve_id","exploits_found","has_public_exploit","in_kev","sources","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cve_triage","title":"CVE Triage","description":"Rank the CVEs of a vendor or product by composite risk score, at or above the optional min_risk_score argument, as lean rows (cve_id, risk_score, label). Call the cve_lookup tool for detail, and the cpe_search tool to find the names.",)json"
+    R"json({"name":"cve_triage","title":"CVE Triage","description":"Rank the CVEs of a vendor or product by composite risk score, at or above the optional min_risk_score argument, as lean rows (cve_id, risk_score, label). Call the cve_lookup tool for detail, and the cpe_search tool to find the names. Why does a CVE score this high? Call cve_risk_score. Is the product's version still supported? Call product_exposure.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("vendor":{"type":"string","maxLength":128,"description":"Exact vendor name as cpe_search lists it, e.g. apache"},)json"
       R"json("product":{"type":"string","maxLength":128,"description":"Exact product name as cpe_search lists it, e.g. log4j"},)json"
@@ -1011,7 +1011,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["total","limit","offset","next_offset","results","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"epss_risers","title":"EPSS Risers","description":"List the CVEs whose EPSS score rose most over the last 7 or 30 days, with the old and the new score. Filter by vendor, product, KEV state or a minimum score. Call the cve_lookup tool for the details of a CVE.",)json"
+    R"json({"name":"epss_risers","title":"EPSS Risers","description":"List the CVEs whose EPSS score rose most over the last 7 or 30 days, with the old and the new score. Filter by vendor, product, KEV state or a minimum score. Call the cve_lookup tool for the details of a CVE. Is there public exploit code? Call cve_exploit. Which score highest now? Call cve_leading.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("window_days":{"type":"integer","minimum":7,"maximum":30,"default":7,"description":"Days to look back: 7 or 30. Default 7."},)json"
       R"json("vendor":{"type":"string","maxLength":128,"description":"Exact vendor name as cpe_search lists it, e.g. apache"},)json"
@@ -1035,7 +1035,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["window_days","from_date","to_date","total","limit","offset","next_offset","results","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cve_triage_bulk","title":"Bulk CVE Triage","description":"Triage many CVEs at once, ranked by composite risk score. Ids beyond the remaining credits come back in not_processed. Costs 1 credit per CVE ID triaged, at least 1.",)json"
+    R"json({"name":"cve_triage_bulk","title":"Bulk CVE Triage","description":"Triage many CVEs at once, ranked by composite risk score. Ids beyond the remaining credits come back in not_processed. Costs 1 credit per CVE ID triaged, at least 1. Why does a CVE score this high? Call cve_risk_score. Full records of the top ones? Call cve_lookup_bulk (1 credit each).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("cve_ids":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":50,"description":"CVE IDs"})json"
       R"json(},"required":["cve_ids"],"additionalProperties":false})json"
@@ -1050,7 +1050,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["total","processed","successful","skipped","failed","not_processed","results","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_item":1,"min":1}}})json",
-    R"json({"name":"product_exposure","title":"Product Exposure","description":"CVE exposure of one vendor and product: severity, KEV and PoC counts, CVSS, EPSS, the worst risk score, the top CVEs and the endoflife.date support dates. To find the names, call the cpe_search tool.",)json"
+    R"json({"name":"product_exposure","title":"Product Exposure","description":"CVE exposure of one vendor and product: severity, KEV and PoC counts, CVSS, EPSS, the worst risk score, the top CVEs and the endoflife.date support dates. To find the names, call the cpe_search tool. All its CVEs ranked by risk, past the top 10? Call cve_triage. Only the exploited ones? Call cve_search with in_kev=true. Will the product get a new CVE or near end of life? Watch it: call watchlist_edit with endpoint product_exposure (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("vendor":{"type":"string","maxLength":128,"description":"Exact vendor name as cpe_search lists it, e.g. apache"},)json"
       R"json("product":{"type":"string","maxLength":128,"description":"Exact product name as cpe_search lists it, e.g. log4j"},)json"
@@ -1067,7 +1067,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["vendor","product","exposure","product_filter_note","top_cves","eol","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cpe_search","title":"CPE Search","description":"Find the CPE vendor and product names that hold a text, ranked by vulnerable CVE count. Pass a name with no % as it is to the vendor and product arguments of the cve_search, cve_triage, cve_leading, product_exposure and epss_risers tools.",)json"
+    R"json({"name":"cpe_search","title":"CPE Search","description":"Find the CPE vendor and product names that hold a text, ranked by vulnerable CVE count. Pass a name with no % as it is to the vendor and product arguments of the cve_search, cve_triage, cve_leading, product_exposure and epss_risers tools. A package from npm, PyPI or another registry? Call package_check.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("search":{"type":"string","maxLength":128,"description":"Text in vendor or product names, at least 3 bytes; case does not matter, and _ matches a space"},)json"
       R"json("limit":{"type":"integer","minimum":1,"maximum":50,"default":20,"description":"Vendor and product pairs per page"},)json"
@@ -1082,7 +1082,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["total","limit","offset","next_offset","results","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cvss_calculator","title":"CVSS Calculator","description":"Decode a CVSS v3.0/v3.1 vector into its base metrics and recompute its base, temporal and environmental scores. Use it on a vector you hold; cve_lookup already gives the scores of a CVE. v2 and v4 are refused.",)json"
+    R"json({"name":"cvss_calculator","title":"CVSS Calculator","description":"Decode a CVSS v3.0/v3.1 vector, such as CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H, into its base metrics and recompute its base, temporal and environmental scores. Use it on a vector you hold; cve_lookup already gives the scores of a CVE. v2 and v4 are refused. CVSS is severity, not patch priority: for a CVE's priority, call cve_risk_score.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("vector":{"type":"string","maxLength":127,"description":"CVSS:3.0/ or CVSS:3.1/ vector with all eight base metrics; temporal and environmental metrics are optional, e.g. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"})json"
       R"json(},"required":["vector"],"additionalProperties":false})json"
@@ -1098,7 +1098,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["version","vector","base_score","base_severity","metrics","temporal_score","environmental_score","summary","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"watchlist_edit","title":"Watchlist: CVE, Package, Domain and IP Monitoring","description":"Add, remove, list or clear the items this API key watches: CVEs, products, CVE searches, packages, domains and IP addresses. Read their changes with the watchlist_events tool. Requires a Pro API key.",)json"
+    R"json({"name":"watchlist_edit","title":"Watchlist: CVE, Package, Domain and IP Monitoring","description":"Add, remove, list or clear the items this API key watches: CVEs, products, CVE searches, packages, domains and IP addresses. An item names the tool it watches in endpoint, such as ssl_check with a domain. A key holds up to 100 items and 500 packages; a lockfile's packages go in one call. Read their changes with the watchlist_events tool. Requires a Pro API key.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("action":{"type":"string","enum":["add","remove"],"maxLength":8,"description":"add or remove; leave out to list the items"},)json"
       R"json("endpoint":{"type":"string","enum":["cve_lookup","kev_lookup","cve_exploit","product_exposure","cve_search","dns_lookup","ssl_check","whois_lookup","headers_check","cert_search","package_check","ip_lookup"],"maxLength":16,"description":"The tool the item watches"},)json"
@@ -1132,7 +1132,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["package_item_count","package_item_limit","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Monitoring","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"watchlist_events","title":"Monitoring Events","description":"Report what changed on the items this API key watches, such as a new advisory for a package or a certificate about to expire, oldest first. A plain call continues where the last one stopped. Requires a Pro API key.",)json"
+    R"json({"name":"watchlist_events","title":"Monitoring Events","description":"Report what changed on the items this API key watches, oldest first: a CVE's record, scores, KEV entry, exploits, patches, vendor advisories and SSVC; a package's advisories, fixes and malware reports; a domain's DNS, mail authentication, takeover risk, certificate, registration and security headers; an IP address's DROP listing and hosting; end-of-life dates. A plain call continues where the last one stopped. Requires a Pro API key.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("limit":{"type":"integer","minimum":1,"maximum":100,"default":20,"description":"Most events per call; a shorter page with has_more true is not the end; repeat=true answers the whole last batch"},)json"
       R"json("cursor":{"type":"string","maxLength":18,"description":"next_cursor of an earlier answer; reads after it and keeps the position"},)json"
@@ -1145,14 +1145,14 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("next_cursor":{"type":["string","null"],"description":"Pass it as cursor to read on from here without moving the position. After a plain call it is also the key's new position. null when the key has no position: it never added an item, or it emptied its list."},)json"
       R"json("has_more":{"type":"boolean","description":"true when another call may answer more. A short page with has_more true is not the end."},)json"
       R"json("items":{"type":"array","items":{"type":"object","properties":{"item":{"type":"object","description":"A watched item. endpoint names the tool it watches, and the other members hold its saved arguments.","properties":{"endpoint":{"type":"string","description":"It is cve_lookup, kev_lookup, cve_exploit, product_exposure, cve_search, dns_lookup, ssl_check, whois_lookup, headers_check, cert_search, package_check or ip_lookup."},"cve_id":{"type":"string","description":"Present only on cve_lookup, kev_lookup and cve_exploit items."},"vendor":{"type":"string","description":"Present on product_exposure items, and on cve_search items when the filter is set."},"product":{"type":"string","description":"Present on product_exposure items, and on cve_search items when the filter is set."},"version":{"type":["string","null"],"description":"Present only on product_exposure and package_check items. null for an item of every version."},"product_has_cves":{"type":"boolean","description":"Present only on product_exposure items. false when no vulnerable product has the pair yet. The item still matches once one appears, but false often means a misspelled name."},"severity":{"type":"string","description":"Present only on cve_search items, when the filter is set."},"cwe_id":{"type":"string","description":"Present only on cve_search items, when the filter is set."},"min_cvss":{"type":"number","description":"Present only on cve_search items, when the filter is set."},"min_epss":{"type":"number","description":"Present only on cve_search items, when the filter is set."},"in_kev":{"type":"boolean","description":"Present only on cve_search items, when the filter is set. true keeps the CVEs in CISA KEV, and false keeps the CVEs outside it."},"known_ransomware":{"type":"boolean","description":"Present only on cve_search items, when the filter is set. It is then true."},"has_nuclei_template":{"type":"boolean","description":"Present only on cve_search items, when the filter is set. It is then true."},"domain":{"type":"string","description":"Present only on dns_lookup, ssl_check, whois_lookup, headers_check and cert_search items."},"ecosystem":{"type":"string","description":"Present only on package_check items."},"name":{"type":"string","description":"Present only on package_check items."},"ip_address":{"type":"string","description":"Present only on ip_lookup items."}},"required":["endpoint"]},"events":{"type":"array","items":{"type":"object","properties":{"event":{"type":"string","description":"It names the change. Each item kind hears its own types. The CVE types report a change to a CVE's record, scores, KEV entry, exploits or fixes: cve_added, cve_rejected, cve_disputed, description_changed, cwe_changed, product_added, product_removed, cvss_added, cvss_score_changed, cvss_risk_band_changed, epss_level_up, epss_level_down, kev_added, kev_removed, kev_updated, ransomware_linked, exploit_published, metasploit_added, exploitdb_added, nuclei_template_added, github_poc_added, vendor_advisory_published, patch_published, ssvc_added, ssvc_changed and ghsa_linked. A cve_lookup, product_exposure or cve_search item hears them all. A kev_lookup item hears only kev_added, kev_removed, kev_updated and ransomware_linked. A cve_exploit item hears only exploit_published, metasploit_added, exploitdb_added and github_poc_added. A cve_search item with min_epss also hears epss_above_min and epss_below_min when the score crosses min_epss. epss_level_up comes when the score reaches a higher level of 0.05, 0.1, 0.2, 0.3, 0.5, 0.7 and 0.9, and epss_level_down when it falls under 0.8 times a level the CVE held. A package_check item hears advisory_added, fix_available and malware_added for its package. It also hears kev_added and ransomware_linked of a CVE that an advisory of the package names. A product_exposure or package_check item hears eol_approaching, eol_reached and eol_date_changed. eol_approaching comes 90 days or fewer before the end. The domain types report a change that the server's recurring check of the name saw. A dns_lookup item hears domain_not_found, domain_found, ns_changed, mx_changed, ip_address_not_public, ip_address_lost, ip_address_restored, cname_takeover_detected, cname_takeover_resolved, email_auth_degraded and hosting_changed. An ssl_check item hears cert_expiring, cert_invalid, cert_listed and tls_downgraded. A whois_lookup item hears domain_expiring, registrar_changed, transfer_lock_removed and dnssec_disabled. A headers_check item hears security_header_removed. A cert_search item hears cert_unexpected: a certificate for the name came from an issuer the item had not seen. An ip_lookup item hears drop_listed and drop_unlisted when the address enters or leaves the Spamhaus DROP list, and hosting_changed."},"changed_at":{"type":"string","description":"It is UTC, YYYY-MM-DDTHH:MM:SSZ. It tells when the server wrote the event, at the sync or check that saw the change. For a domain event, that is when the change was confirmed."},"cve_id":{"type":["string","null"],"description":"It names the CVE of a CVE event, and cves holds its facts. A package item's kev_added and ransomware_linked are CVE events too. The package events are advisory_added, fix_available and malware_added. null on them and on end-of-life events. Absent on domain and IP events."},"previous":{"type":["number","integer","string","array","null"],"items":{"type":["string","integer","object","null"],"properties":{"prefix":{"type":"string"},"listing_id":{"type":"string"}},"required":["prefix","listing_id"]},"description":"It is the value before the change. null means no value on that side, so the first value of a domain or IP item has previous null. The form depends on the event. A CVE event carries a score or null. epss_level_up, epss_level_down, epss_above_min and epss_below_min carry EPSS scores, 0-1. cvss_score_changed and cvss_risk_band_changed carry CVSS base scores, 0-10. cvss_added has previous null. The other CVE events carry null. email_auth_degraded carries the check's result: pass, warn or fail. ns_changed, mx_changed, hosting_changed and transfer_lock_removed carry an array of NS names, of MX lines (priority and host, the null MX as \"0 .\"), of hosting classes such as aws/ec2 or AS64500, or of transfer lock statuses. cert_invalid carries an array of certificate problem names, as ssl_check writes them, and [] for a valid certificate. security_header_removed carries an array of header names, and cert_unexpected an array of issuers. cert_expiring and domain_expiring carry the bucket of days left: 7 or 1 for a certificate, and 30, 7 or 1 for a registration. A side outside every bucket is null. registrar_changed carries [IANA id, name], with null for a part the registry does not give. cert_listed always has previous null. drop_listed and drop_unlisted carry an array of DROP listings, [] for none. The item's first drop_listed has previous null, not []. The other domain events carry a state, such as found or not_found, public, not_public or empty, none or vulnerable and the provider, signed or unsigned, or a TLS version. Absent on package and end-of-life events."},"current":{"type":["number","integer","string","array","null"],"items":{"type":["string","integer","object","null"],"properties":{"prefix":{"type":"string"},"listing_id":{"type":"string"}},"required":["prefix","listing_id"]},"description":"It is the value after the change, in the form previous gives. On cert_listed, it is the listing reason abuse.ch gives. Absent on package and end-of-life events."},"vendor":{"type":["string","null"],"description":"Present only on CVE events. It names the pair a product_added event gained or a product_removed event lost. null on the other CVE events."},"product":{"type":["string","null"],"description":"Present only on CVE events. It pairs with vendor."},"check":{"type":"string","description":"Present only on email_auth_degraded. It is the id of the check that got worse, as email_auth_check names it."},"detail":{"type":["string","null"],"description":"Present only on email_auth_degraded. It is the email_auth_check text of the current result, or null."},"valid_until":{"type":["string","null"],"description":"Present only on cert_expiring. It tells when the certificate ends."},"expires_at":{"type":["string","null"],"description":"Present only on domain_expiring. It tells when the registration ends, as the registry wrote it."},"url":{"type":["string","null"],"description":"Present only on security_header_removed. It is the page both values were read from."},"removed":{"type":"array","items":{"type":"string"},"description":"Present only on security_header_removed. It lists the header names the current value lacks."},"new_issuers":{"type":"array","items":{"type":"object","properties":{"issuer":{"type":"string"},"reason":{"type":"string","description":"It is caa_mismatch when the CAA records of the name do not permit the issuer, else new_issuer."}},"required":["issuer","reason"]},"description":"Present only on cert_unexpected. It lists each issuer the item had not seen."},"advisory_id":{"type":"string","description":"Present only on package events. advisories holds its source and aliases."},"fixed_version":{"type":["string","null"],"description":"Present only on package events. It is the fixed version on fix_available, and null on the others."},"affects_version":{"type":["boolean","null"],"description":"Present only on package events. true when the advisory affects the item's version. null when the item has no version or it cannot be told. An advisory that does not affect the version is not reported."},"list_time":{"type":"string","description":"Present only on drop_listed and drop_unlisted. It is the date of the DROP list. The DROP terms ask that list_time and copyright stay with the data."},"copyright":{"type":"string","description":"Present only on drop_listed and drop_unlisted."},"eol":{"type":"object","description":"Present only on end-of-life events.","properties":{"product":{"type":"string","description":"It is the endoflife.date name of the product."},"cycle":{"type":"string"},"eol_date":{"type":["string","null"],"description":"It is the YYYY-MM-DD the cycle ends. null on eol_reached of a cycle with no date."},"previous_eol_date":{"type":["string","null"],"description":"It holds the date before an eol_date_changed event. null on the other types."}},"required":["product","cycle","eol_date","previous_eol_date"]}},"required":["event","changed_at"]},"description":"It lists the item's events in this page, oldest first."}},"required":["item","events"]},"description":"It lists each item with an event in this page, in the order the items were added. An event that matches two items stands under each."},)json"
-      R"json("cves":{"type":"object","additionalProperties":{"type":"object","properties":{"risk_score":{"type":"number","description":"0-100, from CVSS, EPSS, CISA KEV and public exploit signals."},"label":{"type":"string","description":"CRITICAL at 90+, HIGH at 70+, MEDIUM at 40+, else LOW."},"in_kev":{"type":"boolean","description":"true when CISA KEV lists the CVE now."},"kev_patch_deadline":{"type":["string","null"],"description":"It is the YYYY-MM-DD by which US federal agencies must patch. It is \"\" when the KEV entry gives no valid date. null when CISA KEV holds no entry for the CVE."},"known_ransomware":{"type":"boolean","description":"true when the KEV entry records ransomware use, and false without an entry."},"has_metasploit":{"type":"boolean","description":"true when a Metasploit module targets the CVE."},"poc_count":{"type":"integer","description":"It counts the references that NVD or the CNA tag Exploit."}},"required":["risk_score","label","in_kev","kev_patch_deadline","known_ransomware","has_metasploit","poc_count"]},"description":"It holds the facts of each CVE the page names, keyed by CVE id, as they are now. The CVE aliases of the advisories are here too. Use them to pick the next step without another call. in_kev and kev_patch_deadline say whether CISA KEV lists the CVE and by when to patch. known_ransomware, has_metasploit and poc_count say how it is exploited, and risk_score ranks it."},)json"
+      R"json("cves":{"type":"object","additionalProperties":{"type":"object","properties":{"risk_score":{"type":"number","description":"0-100, from CVSS, EPSS, CISA KEV and public exploit signals."},"label":{"type":"string","description":"CRITICAL at 90+, HIGH at 70+, MEDIUM at 40+, else LOW."},"in_kev":{"type":"boolean","description":"true when CISA KEV lists the CVE now."},"kev_patch_deadline":{"type":["string","null"],"description":"It is the YYYY-MM-DD by which US federal agencies must patch. It is \"\" when the KEV entry gives no valid date. null when CISA KEV holds no entry for the CVE."},"known_ransomware":{"type":"boolean","description":"true when the KEV entry records ransomware use, and false without an entry."},"has_metasploit":{"type":"boolean","description":"true when a Metasploit module targets the CVE."},"poc_count":{"type":"integer","description":"It counts the references that NVD or the CNA tag Exploit."}},"required":["risk_score","label","in_kev","kev_patch_deadline","known_ransomware","has_metasploit","poc_count"]},"description":"It holds the facts of each CVE the page names, keyed by CVE id, as they are now. The CVE aliases of the advisories are here too. Use them to pick the next step without another call. in_kev and kev_patch_deadline say whether CISA KEV lists the CVE and by when to patch. known_ransomware, has_metasploit and poc_count say how it is exploited, and risk_score ranks it. poc_count counts only the references that NVD or the CNA tag Exploit, not the GitHub PoC repositories that cve_exploit lists from PoC-in-GitHub."},)json"
       R"json("domains":{"type":"object","additionalProperties":{"type":"object","properties":{"registered_domain":{"type":"string","description":"The registrable domain of the name: its public suffix and one label more."},"dns_presence":{"type":["string","null"],"description":"It is found or not_found."},"ns":{"type":["array","null"],"items":{"type":"string"}},"mx":{"type":["array","null"],"items":{"type":"string"},"description":"It holds MX lines, as previous gives them."},"ip_address_reachability":{"type":["string","null"],"description":"It is public, not_public or empty."},"cname_takeover":{"type":["string","null"],"description":"It is none, or vulnerable and the provider."},"email_auth_failing":{"type":["object","null"],"additionalProperties":{"type":"string"},"description":"It maps each e-mail check that does not pass, by its email_auth_check id, to warn or fail. {} when every check passes, and null when no result can be read."}},"required":["registered_domain","dns_presence","ns","mx","ip_address_reachability","cname_takeover","email_auth_failing"]},"description":"It holds the current DNS facts of each domain name the page names, keyed by name. The DNS members are null unless a dns_lookup item of this key watches the name. Each is also null until a check has stored its first value."},)json"
       R"json("advisories":{"type":"object","additionalProperties":{"type":"object","properties":{"source":{"type":["string","null"],"description":"It is ghsa, go, pysec, rustsec or mal. null when the server no longer holds the advisory."},"aliases":{"type":"array","items":{"type":"string"},"description":"It lists the other ids of the advisory, such as CVE ids. [] when the server no longer holds it."}},"required":["source","aliases"]},"description":"It holds each advisory of the page's package events, keyed by advisory id."},)json"
       R"json("attribution":{"type":"array","items":{"type":"object","properties":{"url":{"type":"string"},"notice":{"type":"string"},"source":{"type":"string"},"license":{"type":"string"}},"required":["url","notice","source","license"]},"description":"It lists each source of the page's package and end-of-life events, with its license and notice. [] without such events."},)json"
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["limit","cursor","repeat","next_cursor","has_more","items","cves","domains","advisories","attribution","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"Monitoring","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"privacy_my_data","title":"Privacy: My Data","description":"What this server keeps about the caller: the hash its credits are counted under, the rate limit left in this hour and the privacy policy. For a Pro key, which vendor keys are stored and a 15-minute link to change them.",)json"
+    R"json({"name":"privacy_my_data","title":"Privacy: My Data","description":"What this server keeps about the caller: the hash its credits are counted under, the rate limit left in this hour and the privacy policy. For a Pro key, which vendor keys are stored and a 15-minute link to change them. To change the vendor keys from the agent instead, call vendor_key_edit.",)json"
       R"json("inputSchema":{"type":"object","properties":{},"additionalProperties":false})json"
       R"json(,"outputSchema":{"type":"object","properties":{)json"
       R"json("tier":{"type":"string","description":"free without an API key, pro with an active one."},)json"
@@ -1195,7 +1195,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["hash_prefix","found","breach_count","summary","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Credential Checks","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"dns_lookup","title":"DNS Lookup","description":"Look up a domain's DNS records: A, AAAA, MX, NS, TXT, CNAME, SOA and CAA. A record type the resolver could not answer is listed under unavailable.",)json"
+    R"json({"name":"dns_lookup","title":"DNS Lookup","description":"Look up a domain's DNS records: A, AAAA, MX, NS, TXT, CNAME, SOA and CAA. Can a CNAME target be claimed? Call dns_takeover_check. Who holds an address? Call ip_lookup. Can others send mail as the domain? Call email_auth_check. Do the registry's name servers match, is the delegation signed, and when does the domain expire? Call whois_lookup. What other names are under it? Call subdomain_enum (2 credits). Will its name servers, MX or hosting change, or an address stop answering? Watch it: call watchlist_edit with endpoint dns_lookup (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Domain name, such as example.com"})json"
       R"json(},"required":["domain"],"additionalProperties":false})json"
@@ -1203,13 +1203,14 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("domain":{"type":"string"},)json"
       R"json("records":{"type":"object","description":"It holds one member for each record type. [] means the domain has no record of that type. null means the question failed, and unavailable says why. soa is also null when the domain has no SOA record. Then unavailable has no soa member.","properties":{"a":{"type":["array","null"],"items":{"type":"string"}},"aaaa":{"type":["array","null"],"items":{"type":"string"}},"mx":{"type":["array","null"],"items":{"type":"object","properties":{"priority":{"type":"integer"},"host":{"type":"string"}},"required":["priority","host"]}},"ns":{"type":["array","null"],"items":{"type":"string"}},"txt":{"type":["array","null"],"items":{"type":"string"}},"total_txt_records":{"type":["integer","null"],"description":"null when txt is null."},"cname":{"type":["array","null"],"items":{"type":"string"}},"soa":{"type":["object","null"],"properties":{"mname":{"type":"string"},"rname":{"type":"string","description":"It is the mailbox of the zone's administrator, written as a DNS name."},"serial":{"type":"integer"}},"required":["mname","rname","serial"]},"caa":{"type":["array","null"],"items":{"type":"object","properties":{"flags":{"type":"integer","description":"128 marks a critical record."},"tag":{"type":"string"},"value":{"type":"string"}},"required":["flags","tag","value"]}}},"required":["a","aaaa","mx","ns","txt","total_txt_records","cname","soa","caa"]},)json"
       R"json("unavailable":{"type":"object","description":"It names each record type whose question failed, with its reason code. It is {} when every question was answered. The code says why the DNS question failed. It is nxdomain, server_error, truncated, malformed_answer, timeout or not_public_name.","properties":{"a":{"type":"string"},"aaaa":{"type":"string"},"mx":{"type":"string"},"ns":{"type":"string"},"txt":{"type":"string"},"cname":{"type":"string"},"soa":{"type":"string"},"caa":{"type":"string"}},"required":[]},)json"
+      R"json("applied_caa":{"type":"object","description":"The CAA records that apply to the domain: those of the first name, from the domain up to its registered domain, that holds CAA records. A CA may also ask the public suffix, which is not asked here. A flags-128 record whose tag the CA does not know forbids issuing. cert_search lists issued certificates. ssl_check shows the issuer of the live certificate.","properties":{"available":{"type":"boolean"},"reason":{"type":"string","description":"too_many_names, or the code of the failed CAA question: server_error, truncated, malformed_answer, timeout, not_public_name or no_resolver."},"record_name":{"type":["string","null"],"description":"The name that holds the records. null when no name holds CAA records; records is then null too."},"records":{"type":["array","null"],"items":{"type":"object","properties":{"flags":{"type":"integer","description":"128 marks a critical record."},"tag":{"type":"string"},"value":{"type":"string"}},"required":["flags","tag","value"]}}},"required":["available"]},)json"
       R"json("non_public_addresses":{"type":"array","items":{"type":"string"},"description":"The A and AAAA addresses that are not globally reachable."},)json"
       R"json("services":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"evidence":{"type":"string"}},"required":["name","evidence"]},"description":"The services a TXT record names. evidence is the word the service asks its customers to publish. A listed service is not proof that the domain uses it."},)json"
       R"json("summary":{"type":"string"},)json"
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
-      R"json(},"required":["domain","records","unavailable","non_public_addresses","services","summary","credits"]})json"
+      R"json(},"required":["domain","records","unavailable","applied_caa","non_public_addresses","services","summary","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"dns_takeover_check","title":"Subdomain Takeover Check","description":"Check a host name for subdomain takeover through a dangling CNAME. takeover_possible is null when the CNAME points to a service whose DNS does not show whether the name can be claimed.",)json"
+    R"json({"name":"dns_takeover_check","title":"Subdomain Takeover Check","description":"Check a host name for subdomain takeover through a dangling CNAME. takeover_possible is null when the CNAME points to a service whose DNS does not show whether the name can be claimed. Is a dangling target's own domain unregistered? Call whois_lookup. Are there more names like this one? Call subdomain_enum (2 credits). Will its CNAME start to dangle? Watch it: call watchlist_edit with endpoint dns_lookup (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Host name, such as shop.example.com"})json"
       R"json(},"required":["domain"],"additionalProperties":false})json"
@@ -1225,7 +1226,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["hostname","cname","chain","target_exists","dangling","provider","takeover_possible","summary","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"email_auth_check","title":"Email Authentication Check (SPF, DMARC, DKIM)","description":"Check a domain's mail authentication: SPF, DMARC (from a parent domain when the domain has no record of its own), DKIM, MX and MTA-STS, each check with pass, warn or fail and a severity.",)json"
+    R"json({"name":"email_auth_check","title":"Email Authentication Check (SPF, DMARC, DKIM)","description":"Check a domain's mail authentication: SPF, DMARC (from a parent domain when the domain has no record of its own), DKIM, MX and MTA-STS, each check with pass, warn or fail and a severity. Is a domain that an SPF include or an MX host names still registered? Call whois_lookup. Can a dangling CNAME be claimed? Call dns_takeover_check. Does a DMARC report address take mail? Call email_address_check (the address after mailto:). Will mail authentication degrade? Watch it: call watchlist_edit with endpoint dns_lookup (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Domain name, such as example.com"},)json"
       R"json("dkim_selector":{"type":"string","maxLength":238,"description":"DKIM selector, such as google; without it the check tries the selectors of the domain's mail providers"})json"
@@ -1246,7 +1247,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["domain","cname","dangling","spf","dmarc","dkim","mx","mail_providers","mta_sts","no_mail_domain","checks","check_counts","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"email_address_check","title":"Email Address Check","description":"Check an e-mail address without sending mail: whether its domain exists and takes mail, and whether a disposable domain list names it. It cannot tell whether the mailbox exists.",)json"
+    R"json({"name":"email_address_check","title":"Email Address Check","description":"Check an e-mail address without sending mail: whether its domain exists and takes mail, and whether a disposable domain list names it. It cannot tell whether the mailbox exists. Can others send mail as this domain? Call email_auth_check. Is the domain newly registered? Call whois_lookup. Can a dangling CNAME be claimed? Call dns_takeover_check.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("email":{"type":"string","maxLength":254,"description":"E-mail address, such as name@example.com"})json"
       R"json(},"required":["email"],"additionalProperties":false})json"
@@ -1265,7 +1266,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["email","domain","cname","dangling","domain_exists","accepts_mail","mail_route","mx_hosts","disposable","disposable_listed_domain","unavailable","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"ssl_check","title":"SSL/TLS Certificate Check","description":"Check the TLS certificate and settings of a host name on port 443: version, cipher, trust, OCSP revocation, expiry, DNS names, the chain and an abuse.ch SSL Blacklist listing.",)json"
+    R"json({"name":"ssl_check","title":"SSL/TLS Certificate Check","description":"Check the TLS certificate and settings of a host name on port 443: version, cipher, trust, OCSP revocation, expiry, DNS names, the chain and an abuse.ch SSL Blacklist listing. May this CA issue for the domain? Compare cert_search's issuer_caa_domains with dns_lookup's CAA set. Who holds the address? Call ip_lookup. What other certificates name these DNS names? Call cert_search (2 credits). Could a hostname mismatch mean a gone target? Call dns_takeover_check. Is HTTPS enforced by HSTS? Call headers_check. Will the certificate near expiry or turn invalid? Watch it: call watchlist_edit with endpoint ssl_check (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Host name, such as www.example.com"})json"
       R"json(},"required":["domain"],"additionalProperties":false})json"
@@ -1289,7 +1290,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["hostname","ip_address","checked_at","protocol","cipher","key_exchange","alpn_protocol","secure_renegotiation","trusted","problems","revocation","days_remaining","certificate","chain","chain_truncated","unavailable","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"headers_check","title":"Security Headers Check","description":"Rate nine security headers of a web site, such as CSP, HSTS and Set-Cookie, from one GET to https://<domain>/ that follows up to 5 redirects on the same host or its www pair. Each finding that does not pass has a remediation.",)json"
+    R"json({"name":"headers_check","title":"Security Headers Check","description":"Rate nine security headers of a web site, such as CSP, HSTS and Set-Cookie, from one GET to https://<domain>/ that follows up to 5 redirects on the same host or its www pair. Each finding that does not pass has a remediation. Where does a redirect left unfollowed lead? Call redirect_chain. Is the TLS behind it sound? Call ssl_check. Who takes a vulnerability report? Call well_known. Will a security header be removed? Watch it: call watchlist_edit with endpoint headers_check (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Host name of the site, such as www.example.com"},)json"
       R"json("include_full_header_values":{"type":"boolean","description":"true sends each header value and URL whole, instead of cutting it after 500 code points"})json"
@@ -1307,7 +1308,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["url","status_code","redirect_count","checked_at","findings","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"well_known","title":"Robots.txt and security.txt Check","description":"Read robots.txt of https://<domain> and, if it allows us, /.well-known/security.txt, with up to 5 redirects on the host or its www pair. Gives the rules that bind us, sitemaps, fields such as Contact and Expires, and RFC 9309/9116 issues.",)json"
+    R"json({"name":"well_known","title":"Robots.txt and security.txt Check","description":"Read robots.txt of https://<domain> and, if it allows us, /.well-known/security.txt, with up to 5 redirects on the host or its www pair. Gives the rules that bind us, sitemaps, fields such as Contact and Expires, and RFC 9309/9116 issues. Does a Contact address take mail? Call email_address_check (the address after mailto:). Is a contact or policy domain still registered? Call whois_lookup. Is the site itself hardened? Call headers_check.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Host name of the site, such as www.example.com"})json"
       R"json(},"required":["domain"],"additionalProperties":false})json"
@@ -1320,7 +1321,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["checked_at","robots_txt","security_txt","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"redirect_chain","title":"Redirect Chain Check","description":"Follow an http or https URL's redirects, up to 10 requests on ports 80 and 443. Lists each hop and status, the final URL, the stop reason and any https to http step. Reads no body; no HTML or JavaScript redirect. Location text is untrusted.",)json"
+    R"json({"name":"redirect_chain","title":"Redirect Chain Check","description":"Follow an http or https URL's redirects, up to 10 requests on ports 80 and 443. Lists each hop and status, the final URL, the stop reason and any https to http step. Reads no body; no HTML or JavaScript redirect. Location text is untrusted. Is the final or a dead hop's domain new or unregistered? Call whois_lookup. Is HTTPS enforced after a downgrade? Call headers_check. Is the final host's certificate valid? Call ssl_check.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("url":{"type":"string","maxLength":4096,"description":"The http or https URL to follow; REST takes it percent-encoded"})json"
       R"json(},"required":["url"],"additionalProperties":false})json"
@@ -1336,7 +1337,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["checked_at","final_url","stop_reason","https_downgrade","hops","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"whois_lookup","title":"WHOIS / RDAP Lookup","description":"Look up a domain's registration over RDAP, or WHOIS where allowed: registrar, dates, status, name servers and DNSSEC. A name under a registered domain asks about that domain. No registrant data.",)json"
+    R"json({"name":"whois_lookup","title":"WHOIS / RDAP Lookup","description":"Look up a domain's registration over RDAP, or WHOIS where allowed: registrar, dates, status, name servers and DNSSEC. A name under a registered domain asks about that domain. No registrant data. Do the live name servers match? Call dns_lookup. Is a name server's own domain still registered? Call whois_lookup on it. Is the domain new but archived before? Call wayback_lookup. Will the registration near expiry or the registrar change? Watch it: call watchlist_edit with endpoint whois_lookup (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Domain name, such as example.com; www.example.com asks about example.com"})json"
       R"json(},"required":["domain"],"additionalProperties":false})json"
@@ -1361,7 +1362,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["domain","available","registered","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"wayback_lookup","title":"Wayback Machine Lookup","description":"List when the Wayback Machine captured a host's home page: the first and last capture, the years between them (archive span, not domain age) and the latest 10 captures with links.",)json"
+    R"json({"name":"wayback_lookup","title":"Wayback Machine Lookup","description":"List when the Wayback Machine captured a host's home page: the first and last capture, the years between them (archive span, not domain age) and the latest 10 captures with links. Does the archive predate the registration? Call whois_lookup. Did the site stop and does its name now point to a gone target? Call dns_takeover_check.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Host name, such as example.com"})json"
       R"json(},"required":["domain"],"additionalProperties":false})json"
@@ -1378,7 +1379,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["domain","available","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cert_search","title":"Certificate Transparency Search","description":"List the unexpired certificates that Certificate Transparency logs hold for a host name, wildcards included, from SSLMate's Cert Spotter: the 10 newest, with issuer, validity and DNS names. Costs 2 credits.",)json"
+    R"json({"name":"cert_search","title":"Certificate Transparency Search","description":"List the unexpired certificates that Certificate Transparency logs hold for a host name, wildcards included, from SSLMate's Cert Spotter: the 10 newest, with issuer, validity and DNS names. Costs 2 credits. May the issuer issue for the domain? Call dns_lookup for its CAA set. Does a listed name point to a gone target? Call dns_takeover_check. Is another domain on the certificate registered, and since when? Call whois_lookup. Is the newest one live? Call ssl_check and compare the validity dates and issuer. Will a certificate come from a new issuer? Watch it: call watchlist_edit with endpoint cert_search (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Host name, such as example.com or www.example.com"})json"
       R"json(},"required":["domain"],"additionalProperties":false})json"
@@ -1393,7 +1394,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["domain","available","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":2}}})json",
-    R"json({"name":"subdomain_enum","title":"Subdomain Enumeration","description":"List up to 50 subdomains of a registrable domain from Certificate Transparency, DNS queries for 94 common names and the domain's MX, NS and SPF records, and, when DNS can tell, whether each listed name has an IPv4 address. Costs 2 credits.",)json"
+    R"json({"name":"subdomain_enum","title":"Subdomain Enumeration","description":"List up to 50 subdomains of a registrable domain from Certificate Transparency, DNS queries for 94 common names and the domain's MX, NS and SPF records, and, when DNS can tell, whether each listed name has an IPv4 address. Costs 2 credits. Does a name with no address point to a gone target? Call dns_takeover_check. Is a live host's certificate valid? Call ssl_check. When was a name seen only in certificate logs issued? Call cert_search (2 credits).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("domain":{"type":"string","maxLength":253,"description":"Domain name, such as example.com; www.example.com asks about example.com"})json"
       R"json(},"required":["domain"],"additionalProperties":false})json"
@@ -1409,7 +1410,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["domain","subdomain_count","subdomains","wildcard_dns","certificate_logs_available","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"Domain Intelligence","com.contrastcyber/credits":{"per_call":2}}})json",
-    R"json({"name":"ip_lookup","title":"IP Lookup","description":"Look up a public IP: AS, country, cloud provider, CDN, datacenter, Tor exit, crawler, DROP listing and PTR name. A Pro key with its own Shodan or AbuseIPDB key adds exposure and reputation. For every prefix of the AS, call asn_lookup.",)json"
+    R"json({"name":"ip_lookup","title":"IP Lookup","description":"Look up a public IP: AS, country, cloud provider, CDN, datacenter, Tor exit, crawler, DROP listing and PTR name. A Pro key with its own Shodan or AbuseIPDB key adds exposure and reputation. For every prefix of the AS, call asn_lookup. Which of Shodan's CVEs matter? Call cve_triage_bulk (1 credit each, up to 50). Will the address get DROP-listed or its AS or cloud change? Watch it: call watchlist_edit with endpoint ip_lookup (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("ip_address":{"type":"string","maxLength":45,"description":"Public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888"})json"
       R"json(},"required":["ip_address"],"additionalProperties":false})json"
@@ -1434,7 +1435,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["ip_address","asn","asn_name","asn_country","geo_country","cloud_provider","cloud_service","is_cdn","is_datacenter","is_tor_exit","crawler","listed_on","ptr","is_ptr_forward_confirmed","reputation","internet_exposure","unavailable","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":true},"_meta":{"com.contrastcyber/category":"IP Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"asn_lookup","title":"ASN Lookup","description":"Look up an autonomous system by number, such as AS15169, or by an IP address it holds: name, country and one page of its IPv4 and IPv6 prefixes, derived from IPtoASN.",)json"
+    R"json({"name":"asn_lookup","title":"ASN Lookup","description":"Look up an autonomous system by number, such as AS15169, or by an IP address it holds: name, country and one page of its IPv4 and IPv6 prefixes, derived from IPtoASN. Is an address of a prefix listed, cloud or Tor? Call ip_lookup.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("target":{"type":"string","maxLength":45,"description":"AS number, such as AS15169 or 15169, or a public IPv4 or IPv6 address, such as 8.8.8.8"},)json"
       R"json("limit":{"type":"integer","minimum":1,"maximum":50,"default":50,"description":"Prefixes per page, in each address family"},)json"
@@ -1456,7 +1457,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["target","asn","asn_name","asn_country","prefix","ipv4_prefix_count","ipv6_prefix_count","limit","offset","next_offset","ipv4_prefixes","ipv6_prefixes","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"IP Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"d3fend_for_attack","title":"D3FEND Defenses for ATT&CK","description":"MITRE D3FEND defenses that counter a MITRE ATT&CK technique. A technique id such as T1055 also matches its sub-techniques. Source: MITRE D3FEND (MIT license).",)json"
+    R"json({"name":"d3fend_for_attack","title":"D3FEND Defenses for ATT&CK","description":"MITRE D3FEND defenses that counter a MITRE ATT&CK technique. A technique id such as T1055 also matches its sub-techniques. Source: MITRE D3FEND (MIT license). Defenses of the broader technique? Call d3fend_for_attack with subtechnique_of.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("attack_technique_id":{"type":"string","maxLength":9,"description":"MITRE ATT&CK technique id in upper case, e.g. T1055 or T1055.012"})json"
       R"json(},"required":["attack_technique_id"],"additionalProperties":false})json"
@@ -1468,7 +1469,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["attack_technique_id","attack_techniques","defense_count_by_defense_tactic","defenses","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"Threat Defense","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"driver_lookup","title":"Windows Driver Lookup (LOLDrivers)","description":"Look up a Windows driver hash in the LOLDrivers catalog of vulnerable and malicious drivers. Block on the file and Authenticode hashes, not on the detection rules. For many hashes, call driver_lookup_bulk. Source: LOLDrivers (Apache-2.0).",)json"
+    R"json({"name":"driver_lookup","title":"Windows Driver Lookup (LOLDrivers)","description":"Look up a Windows driver hash in the LOLDrivers catalog of vulnerable and malicious drivers. Block on the file and Authenticode hashes, not on the detection rules. For many hashes, call driver_lookup_bulk (1 credit each). Source: LOLDrivers (Apache-2.0). How urgent are its CVEs? Call cve_triage_bulk (1 credit each, up to 50). Which defenses counter its ATT&CK techniques? Call d3fend_for_attack for each id.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("file_hash":{"type":"string","maxLength":64,"description":"MD5, SHA1 or SHA256 of the driver file, or its Authentihash: 32, 40 or 64 hex digits, either case"},)json"
       R"json("include_commands":{"type":"boolean","description":"true adds the catalog's command text to each match"})json"
@@ -1483,7 +1484,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["hash","hash_type","data_source","found","match_count","matches","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"Threat Defense","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"driver_lookup_bulk","title":"Bulk Windows Driver Lookup","description":"Look up many driver file hashes in the LOLDrivers catalog at once, each with the fields of driver_lookup. Hashes beyond the remaining credits come back in not_processed. Costs 1 credit per hash looked up, at least 1.",)json"
+    R"json({"name":"driver_lookup_bulk","title":"Bulk Windows Driver Lookup","description":"Look up many driver file hashes in the LOLDrivers catalog at once, each with the fields of driver_lookup. Hashes beyond the remaining credits come back in not_processed. Costs 1 credit per hash looked up, at least 1. How urgent are the found CVEs? Call cve_triage_bulk (1 credit each, up to 50). Which defenses counter their ATT&CK techniques? Call d3fend_for_attack for each id.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("hashes":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":20,"description":"MD5, SHA1 or SHA256 of driver files or of their Authentihash"})json"
       R"json(},"required":["hashes"],"additionalProperties":false})json"
@@ -1499,7 +1500,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["total","processed","successful","skipped","failed","not_processed","data_source","results","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"Threat Defense","com.contrastcyber/credits":{"per_item":1,"min":1}}})json",
-    R"json({"name":"package_check","title":"Package Vulnerability Check","description":"Check a package against the OSV.dev advisories (GitHub, Go, PyPA, RustSec) and the OpenSSF malicious package list, with the fixed version and endoflife.date dates. For severity, pass the CVE aliases to the cve_triage_bulk tool.",)json"
+    R"json({"name":"package_check","title":"Package Vulnerability Check","description":"Check a package against the OSV.dev advisories (GitHub, Go, PyPA, RustSec) and the OpenSSF malicious package list, with the fixed version and endoflife.date dates. For severity, pass the CVE aliases to the cve_triage_bulk tool (1 credit each, up to 50). Is there public exploit code for an alias? Call cve_exploit. A whole lockfile? Call package_check_bulk (1 credit each). Will a new advisory or fix appear? Watch it: call watchlist_edit with endpoint package_check (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("ecosystem":{"type":"string","maxLength":16,"description":"npm, PyPI, Maven, Go, NuGet, RubyGems, crates.io, Packagist or SwiftURL. Case does not matter."},)json"
       R"json("name":{"type":"string","maxLength":256,"description":"Package name as the dependency file writes it, e.g. lodash, @babel/core, org.apache.logging.log4j:log4j-core, golang.org/x/net"},)json"
@@ -1522,7 +1523,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["data_source","has_advisory_data","total","limit","offset","next_offset","malicious","results","eol","attribution","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"Package Vulnerabilities (SBOM)","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"package_check_bulk","title":"Bulk Package Check (SBOM)","description":"Check many packages at once, each an ecosystem, a name and an exact version, against the advisories package_check reads. For the summary and ranges of an advisory, call the package_check tool. Costs 1 credit per package checked, at least 1.",)json"
+    R"json({"name":"package_check_bulk","title":"Bulk Package Check (SBOM)","description":"Check many packages at once, each an ecosystem, a name and an exact version, against the advisories package_check reads. For the summary and ranges of an advisory, call the package_check tool. Costs 1 credit per package checked, at least 1. Which of the found CVEs to fix first? Call cve_triage_bulk (1 credit each, up to 50).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("items":{"type":"array","items":{"type":"object","properties":{"ecosystem":{"type":"string"},"name":{"type":"string"},"version":{"type":"string"}},"required":["ecosystem","name","version"],"additionalProperties":false},"minItems":1,"maxItems":500,"description":"Packages, each with its ecosystem, name and exact version"})json"
       R"json(},"required":["items"],"additionalProperties":false})json"
@@ -1696,9 +1697,9 @@ void test_tools_answer_not_found_without_the_id(void)
     const char* mp_text;
   } cases[] = {
     { R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cve_lookup","arguments":{"cve_id":"CVE-2020-1001"}}})", "CVE-2020-1001", R"("text":"CVE not found"}],"isError":true)" },
-    { R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kev_lookup","arguments":{"cve_id":"CVE-2020-1002"}}})", "CVE-2020-1002", R"("text":"KEV entry not found"}],"isError":true)" },
+    { R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kev_lookup","arguments":{"cve_id":"CVE-2020-1002"}}})", "CVE-2020-1002", R"("text":"KEV entry not found; for the CVE record, call cve_lookup"}],"isError":true)" },
     { R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cwe_lookup","arguments":{"cwe_id":"CWE-901"}}})", "CWE-901", R"("text":"CWE not found"}],"isError":true)" },
-    { R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cve_risk_score","arguments":{"cve_id":"CVE-2020-1003"}}})", "CVE-2020-1003", R"("text":"CVE not found"}],"isError":true)" },
+    { R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cve_risk_score","arguments":{"cve_id":"CVE-2020-1003"}}})", "CVE-2020-1003", R"("text":"CVE not found; cve_lookup tells whether CVE.org has published, reserved or rejected it"}],"isError":true)" },
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
   {
@@ -1717,7 +1718,7 @@ void test_tool_CVELOOKUP_invalid_format(void)
   char* response = static_dispatch(R"({"jsonrpc":"2.0","id":11,"method":"tools/call",)"
                      R"("params":{"name":"cve_lookup","arguments":{"cve_id":"not-a-cve"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  static_assertContains(response, R"("text":"CVE ID must be CVE-YYYY-NNNN[N...]"}],"isError":true)");
+  static_assertContains(response, R"("text":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."}],"isError":true)");
   TEST_ASSERT_NULL(strstr(response, "not-a-cve"));
   free(response);
 }
@@ -2012,7 +2013,7 @@ void test_tool_unknown(void)
   char* response = static_dispatch(R"({"jsonrpc":"2.0","id":13,"method":"tools/call",)"
                      R"("params":{"name":"nope","arguments":{}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  static_assertContains(response, R"("code":-32602,"message":"Unknown tool"})");
+  static_assertContains(response, R"("code":-32602,"message":"Unknown tool; tools/list names every tool"})");
   TEST_ASSERT_NULL(strstr(response, "nope"));
   free(response);
 }
@@ -2030,7 +2031,7 @@ void test_tool_name_of_the_maximum_length_is_read_whole(void)
   TEST_ASSERT_TRUE(written > 0 && (size_t)written < sizeof(body));
   char* response = static_dispatch(body, &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  static_assertContains(response, "Unknown tool");
+  static_assertContains(response, "Unknown tool; tools/list names every tool");
   TEST_ASSERT_NULL(strstr(response, "at most"));
   free(response);
 
@@ -2059,7 +2060,7 @@ void test_tool_retired_names_are_unknown(void)
     int status;
     char* response = static_dispatch(body, &status);
     TEST_ASSERT_EQUAL_INT(200, status);
-    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(response, R"("code":-32602,"message":"Unknown tool"})"), retired_tools[i]);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(response, R"("code":-32602,"message":"Unknown tool; tools/list names every tool"})"), retired_tools[i]);
     TEST_ASSERT_NULL_MESSAGE(strstr(response, retired_tools[i]), retired_tools[i]);
     free(response);
   }
@@ -2789,7 +2790,7 @@ void test_tool_CVEPRODUCTS_not_found(void)
   char* response = static_dispatch(R"({"jsonrpc":"2.0","id":49,"method":"tools/call",)"
                      R"("params":{"name":"cve_products","arguments":{"cve_id":"CVE-2021-44228"}}})", &status);
 
-  static_assertContains(response, R"("text":"CVE not found"}],"isError":true)");
+  static_assertContains(response, R"("text":"CVE not found; cve_lookup tells whether CVE.org has published, reserved or rejected it"}],"isError":true)");
   TEST_ASSERT_EQUAL_INT(1, g_stub_CVEPRODUCTS_call_count);
   TEST_ASSERT_EQUAL_INT(20, g_stub_CVEPRODUCTS_last_params.m_limit);
   TEST_ASSERT_EQUAL_INT(0, g_stub_CVEPRODUCTS_last_params.m_offset);
@@ -3251,7 +3252,7 @@ void test_era2026_unknown_tool_is_32602_400(void)
   char* response = static_dispatch(R"({"jsonrpc":"2.0","id":69,"method":"tools/call",)"
                      R"("params":{)" META_2026 R"(,"name":"nope","arguments":{}}})", &status);
   TEST_ASSERT_EQUAL_INT(400, status);
-  static_assertContains(response, R"("code":-32602,"message":"Unknown tool"})");
+  static_assertContains(response, R"("code":-32602,"message":"Unknown tool; tools/list names every tool"})");
   free(response);
 }
 
@@ -3833,8 +3834,9 @@ void test_watchlist_tools_refuse_shapes_before_any_query(void)
     { "watchlist_edit",   R"({"action":"add","endpoint":"ip_lookup"})",                                "ip_lookup items take exactly one ip_address" },
     { "watchlist_edit",   R"({"action":"add","endpoint":"ip_lookup","ip_address":"8.8.8.8","domain":"example.com"})", "ip_lookup items take exactly one ip_address" },
     { "watchlist_edit",   R"({"action":"add","endpoint":"dns_lookup","domain":"example.com","ip_address":"8.8.8.8"})", "dns_lookup, ssl_check, whois_lookup, headers_check and cert_search items take exactly one domain" },
-    { "watchlist_edit",   R"({"action":"add","endpoint":"ip_lookup","ip_address":"1.2.3.0/24"})",       "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888." },
-    { "watchlist_edit",   R"({"action":"add","endpoint":"ip_lookup","ip_address":"192.168.1.1"})",      "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888." },
+    { "watchlist_edit",   R"({"action":"add","endpoint":"ip_lookup","ip_address":"1.2.3.0/24"})",       "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. A domain goes in domain." },
+    { "watchlist_edit",   R"({"action":"add","endpoint":"ip_lookup","ip_address":"192.168.1.1"})",      "Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. A domain goes in domain." },
+    { "watchlist_edit",   R"({"action":"add","endpoint":"dns_lookup","domain":"8.8.8.8"})",            "Provide a public domain name, such as example.com. An IP address goes in ip_address." },
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
   {
@@ -4184,7 +4186,7 @@ void test_tool_DNSLOOKUP_answer(void)
   char* response = static_dispatch(R"({"jsonrpc":"2.0","id":53,"method":"tools/call",)"
                      R"("params":{"name":"dns_lookup","arguments":{"domain":"example.com"}}})", &status);
   static_assertContains(response, R"(\"records\":{\"a\":[\"93.184.215.14\",\"10.0.0.7\"],\"aaaa\":[],)");
-  static_assertContains(response, R"(\"unavailable\":{\"caa\":\"timeout\"},\"non_public_addresses\":[\"10.0.0.7\"],)");
+  static_assertContains(response, R"(\"unavailable\":{\"caa\":\"timeout\"},\"applied_caa\":{\"available\":false,\"reason\":\"timeout\"},\"non_public_addresses\":[\"10.0.0.7\"],)");
   static_assertContains(response, R"(\"services\":[{\"name\":\"google-workspace\",\"evidence\":\"google-site-verification\"}])");
   TEST_ASSERT_EQUAL_INT(1, g_stub_DNSLOOKUP_call_count);
   TEST_ASSERT_EQUAL_INT(1, g_stub_DNSLOOKUP_free_count);
@@ -4198,7 +4200,7 @@ void test_tool_DNSLOOKUP_special_use_name_is_a_tool_error(void)
   char* response = static_dispatch(R"({"jsonrpc":"2.0","id":54,"method":"tools/call",)"
                      R"("params":{"name":"dns_lookup","arguments":{"domain":"printer.local"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  static_assertContains(response, R"("text":"Provide a public domain name, such as example.com."}],"isError":true)");
+  static_assertContains(response, R"("text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true)");
   TEST_ASSERT_EQUAL_INT(0, g_stub_DNSLOOKUP_call_count);
   free(response);
 }
@@ -4219,7 +4221,7 @@ void test_tool_DNSLOOKUP_not_found_and_no_answer(void)
   char* response = static_dispatch(R"({"jsonrpc":"2.0","id":56,"method":"tools/call",)"
                      R"("params":{"name":"dns_lookup","arguments":{"domain":"example.com"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  static_assertContains(response, R"("text":"domain does not exist"}],"isError":true)");
+  static_assertContains(response, R"("text":"domain does not exist; whois_lookup tells whether it is registered"}],"isError":true)");
   free(response);
 
   g_stub_DNSLOOKUP_status = DNS_LOOKUP_NO_ANSWER;
@@ -4253,7 +4255,7 @@ void test_tool_DNSTAKEOVERCHECK_missing_and_refused_domain(void)
   response = static_dispatch(R"({"jsonrpc":"2.0","id":60,"method":"tools/call",)"
                      R"("params":{"name":"dns_takeover_check","arguments":{"domain":"10.0.0.1"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  static_assertContains(response, R"("text":"Provide a public domain name, such as example.com."}],"isError":true)");
+  static_assertContains(response, R"("text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true)");
   TEST_ASSERT_EQUAL_INT(0, g_stub_DNSTAKEOVERCHECK_call_count);
   free(response);
 }
@@ -4366,7 +4368,7 @@ void test_tool_SSLCHECK_missing_and_refused_domain(void)
   response = static_dispatch(R"({"jsonrpc":"2.0","id":69,"method":"tools/call",)"
                      R"("params":{"name":"ssl_check","arguments":{"domain":"10.0.0.1"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  static_assertContains(response, R"("text":"Provide a public domain name, such as example.com."}],"isError":true)");
+  static_assertContains(response, R"("text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true)");
   TEST_ASSERT_EQUAL_INT(0, g_stub_TLSPROBE_call_count);
   TEST_ASSERT_EQUAL_INT(0, g_stub_CACHE_get_count);
   free(response);
@@ -4519,7 +4521,7 @@ void test_tool_HEADERSCHECK_missing_and_refused_values(void)
   response = static_dispatch(R"({"jsonrpc":"2.0","id":90,"method":"tools/call",)"
                      R"("params":{"name":"headers_check","arguments":{"domain":"printer.local"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":90,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})", response);
+  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":90,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})", response);
   free(response);
   response = static_dispatch(R"({"jsonrpc":"2.0","id":91,"method":"tools/call",)"
                      R"("params":{"name":"headers_check","arguments":{"domain":"example.com","include_full_header_values":"yes"}}})", &status);
@@ -4621,7 +4623,7 @@ void test_tool_WELLKNOWN_missing_and_private_name(void)
   response = static_dispatch(R"({"jsonrpc":"2.0","id":96,"method":"tools/call",)"
                      R"("params":{"name":"well_known","arguments":{"domain":"printer.local"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":96,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})", response);
+  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":96,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})", response);
   free(response);
   TEST_ASSERT_EQUAL_INT(0, g_stub_CACHE_get_count);
   TEST_ASSERT_EQUAL_INT(0, g_stub_THROTTLE_charge_count);
@@ -4641,7 +4643,7 @@ void test_tool_HEADERSCHECK_failed_fetches(void)
     { HTTP_ERROR_CONNECT,
       R"x({"jsonrpc":"2.0","id":92,"result":{"content":[{"type":"text","text":"no address of the site took a connection on port 443"}],"isError":true}})x" },
     { HTTP_ERROR_TLS,
-      R"x({"jsonrpc":"2.0","id":92,"result":{"content":[{"type":"text","text":"the TLS handshake with the site failed, or its certificate did not verify; /ssl_check shows why"}],"isError":true}})x" },
+      R"x({"jsonrpc":"2.0","id":92,"result":{"content":[{"type":"text","text":"the TLS handshake with the site failed, or its certificate did not verify; call ssl_check to see why"}],"isError":true}})x" },
     { HTTP_ERROR_BODY_TOO_LARGE,
       R"x({"jsonrpc":"2.0","id":92,"error":{"code":-32603,"message":"Internal error: upstream unavailable"}})x" },
     { HTTP_ERROR_BLOCKED,
@@ -4734,7 +4736,7 @@ void test_tool_WHOISLOOKUP_missing_and_refused_domain(void)
   response = static_dispatch(R"({"jsonrpc":"2.0","id":77,"method":"tools/call",)"
                      R"("params":{"name":"whois_lookup","arguments":{"domain":"printer.local"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":77,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})", response);
+  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":77,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})", response);
   free(response);
   response = static_dispatch(R"({"jsonrpc":"2.0","id":78,"method":"tools/call",)"
                      R"("params":{"name":"whois_lookup","arguments":{"domain":"co.uk"}}})", &status);
@@ -4766,7 +4768,7 @@ void test_tool_WHOISLOOKUP_unavailable_answers_and_errors(void)
     { true, THROTTLE_CHARGED, RDAP_UPSTREAM_ERROR,
       R"({"jsonrpc":"2.0","id":79,"error":{"code":-32603,"message":"Internal error: upstream unavailable"}})" },
     { true, THROTTLE_CHARGED, RDAP_INVALID_NAME,
-      R"({"jsonrpc":"2.0","id":79,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})" },
+      R"({"jsonrpc":"2.0","id":79,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})" },
   };
   g_stub_THROTTLE_retry_after_seconds = 17;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
@@ -4850,7 +4852,7 @@ void test_tool_WAYBACKLOOKUP_missing_and_refused_domain(void)
   response = static_dispatch(R"({"jsonrpc":"2.0","id":84,"method":"tools/call",)"
                      R"("params":{"name":"wayback_lookup","arguments":{"domain":"printer.local"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":84,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})", response);
+  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":84,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})", response);
   free(response);
   TEST_ASSERT_EQUAL_INT(0, g_stub_CACHE_get_count);
   TEST_ASSERT_EQUAL_INT(0, g_stub_QUOTA_reserve_count);
@@ -4873,7 +4875,7 @@ void test_tool_WAYBACKLOOKUP_unavailable_answers_and_errors(void)
     { QUOTA_GRANTED, WAYBACK_UPSTREAM_ERROR,
       R"({"jsonrpc":"2.0","id":85,"error":{"code":-32603,"message":"Internal error: upstream unavailable"}})" },
     { QUOTA_GRANTED, WAYBACK_INVALID_NAME,
-      R"({"jsonrpc":"2.0","id":85,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})" },
+      R"({"jsonrpc":"2.0","id":85,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})" },
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
   {
@@ -4963,7 +4965,7 @@ void test_tool_CERTSEARCH_missing_and_refused_domain(void)
   response = static_dispatch(R"({"jsonrpc":"2.0","id":90,"method":"tools/call",)"
                      R"("params":{"name":"cert_search","arguments":{"domain":"printer.local"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":90,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})", response);
+  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":90,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})", response);
   free(response);
   TEST_ASSERT_EQUAL_INT(0, g_stub_CACHE_get_count);
   TEST_ASSERT_EQUAL_INT(0, g_stub_QUOTA_reserve_count);
@@ -4988,7 +4990,7 @@ void test_tool_CERTSEARCH_unavailable_answers_and_errors(void)
     { QUOTA_GRANTED, CERTSPOTTER_NO_API_KEY,
       R"({"jsonrpc":"2.0","id":91,"error":{"code":-32603,"message":"Internal error: upstream unavailable"}})" },
     { QUOTA_GRANTED, CERTSPOTTER_INVALID_NAME,
-      R"({"jsonrpc":"2.0","id":91,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})" },
+      R"({"jsonrpc":"2.0","id":91,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})" },
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
   {
@@ -5083,7 +5085,7 @@ void test_tool_SUBDOMAINENUM_missing_and_refused_domain(void)
   response = static_dispatch(R"({"jsonrpc":"2.0","id":196,"method":"tools/call",)"
                      R"("params":{"name":"subdomain_enum","arguments":{"domain":"printer.local"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":196,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})", response);
+  TEST_ASSERT_EQUAL_STRING(R"({"jsonrpc":"2.0","id":196,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})", response);
   free(response);
   response = static_dispatch(R"({"jsonrpc":"2.0","id":197,"method":"tools/call",)"
                      R"("params":{"name":"subdomain_enum","arguments":{"domain":"co.uk"}}})", &status);
@@ -5119,7 +5121,7 @@ void test_tool_SUBDOMAINENUM_answers_without_certificate_logs_and_errors(void)
     { QUOTA_GRANTED, CERTSPOTTER_NO_API_KEY,
       SUBDOMAINENUM_MCP_DNS_ONLY_HEAD R"(\"certificate_logs_reason\":\"upstream_error\",\"credits\":{\"charged\":4294967295}}\n"}],"structuredContent":{"domain":"example.com","subdomain_count":2,"subdomains":[{"hostname":"mail.example.com","sources":["dns_records"],"has_ipv4_address":true},{"hostname":"www.example.com","sources":["dns_wordlist"],"has_ipv4_address":true}],"wildcard_dns":"absent","certificate_logs_available":false,"certificate_logs_reason":"upstream_error","credits":{"charged":4294967295}},"isError":false}})" },
     { QUOTA_GRANTED, CERTSPOTTER_INVALID_NAME,
-      R"({"jsonrpc":"2.0","id":198,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com."}],"isError":true}})" },
+      R"({"jsonrpc":"2.0","id":198,"result":{"content":[{"type":"text","text":"Provide a public domain name, such as example.com. For an IP address, call ip_lookup."}],"isError":true}})" },
   };
 #undef SUBDOMAINENUM_MCP_DNS_ONLY_HEAD
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
@@ -5188,7 +5190,7 @@ void test_tool_IPLOOKUP_missing_and_refused_ip_address(void)
   response = static_dispatch(R"({"jsonrpc":"2.0","id":68,"method":"tools/call",)"
                      R"("params":{"name":"ip_lookup","arguments":{"ip_address":"10.0.0.1"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  static_assertContains(response, R"("text":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888."}],"isError":true)");
+  static_assertContains(response, R"("text":"Provide a public IPv4 or IPv6 address, such as 8.8.8.8 or 2001:4860:4860::8888. For a domain, call dns_lookup."}],"isError":true)");
   free(response);
   TEST_ASSERT_EQUAL_INT(0, g_stub_IPLOOKUP_call_count);
   TEST_ASSERT_EQUAL_INT(0, g_stub_PTR_call_count);
@@ -5975,7 +5977,7 @@ void test_tool_CVELOOKUP_overlong_id_is_refused_as_rest_refuses_it(void)
                          R"("params":{"name":"cve_lookup","arguments":{"cve_id":"%s"}}})", id);
   TEST_ASSERT_TRUE(written > 0 && (size_t)written < sizeof(body));
   char* response = static_dispatch(body, &status);
-  static_assertContains(response, R"("text":"CVE ID must be CVE-YYYY-NNNN[N...]"}],"isError":true)");
+  static_assertContains(response, R"("text":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."}],"isError":true)");
   TEST_ASSERT_NULL(strstr(response, id));
   free(response);
 }
@@ -6768,9 +6770,9 @@ void test_tool_EPSSRISERS_uncomputable_window_is_a_result(void)
   TEST_ASSERT_EQUAL_INT(1, g_stub_EPSSRISERS_call_count);
 }
 
-#define TEST_TOOLS_LIST_MAX_BYTE_COUNT 190976
+#define TEST_TOOLS_LIST_MAX_BYTE_COUNT 199168
 
-#define TEST_MCP_TOOL_DESCRIPTION_MAX_LEN 240
+#define TEST_MCP_TOOL_DESCRIPTION_MAX_LEN 640
 
 void test_tools_list_fits_its_byte_cap(void)
 {
@@ -8324,7 +8326,7 @@ void test_tool_not_found_carries_no_structured_content(void)
   char* response = static_dispatch(R"({"jsonrpc":"2.0","id":19,"method":"tools/call",)"
                      R"("params":{"name":"kev_lookup","arguments":{"cve_id":"CVE-2021-44228"}}})", &status);
   TEST_ASSERT_EQUAL_INT(200, status);
-  static_assertEndsWith(response, R"("text":"KEV entry not found"}],"isError":true}})");
+  static_assertEndsWith(response, R"("text":"KEV entry not found; for the CVE record, call cve_lookup"}],"isError":true}})");
   TEST_ASSERT_NULL(strstr(response, "structuredContent"));
   free(response);
 
@@ -8662,9 +8664,9 @@ void test_tool_arguments_reach_the_lookup(void)
 void test_tools_without_a_database_answer_a_malformed_id_first(void)
 {
   static const struct { const char* mp_call; const char* mp_text; } cases[] = {
-    { R"("params":{"name":"cve_lookup","arguments":{"cve_id":"not-a-cve"}}})",     R"("text":"CVE ID must be CVE-YYYY-NNNN[N...]"}],"isError":true)" },
-    { R"("params":{"name":"kev_lookup","arguments":{"cve_id":"not-a-cve"}}})",     R"("text":"CVE ID must be CVE-YYYY-NNNN[N...]"}],"isError":true)" },
-    { R"("params":{"name":"cve_risk_score","arguments":{"cve_id":"not-a-cve"}}})", R"("text":"CVE ID must be CVE-YYYY-NNNN[N...]"}],"isError":true)" },
+    { R"("params":{"name":"cve_lookup","arguments":{"cve_id":"not-a-cve"}}})",     R"("text":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."}],"isError":true)" },
+    { R"("params":{"name":"kev_lookup","arguments":{"cve_id":"not-a-cve"}}})",     R"("text":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."}],"isError":true)" },
+    { R"("params":{"name":"cve_risk_score","arguments":{"cve_id":"not-a-cve"}}})", R"("text":"CVE ID must be CVE-YYYY-NNNN[N...], such as CVE-2024-3094. Without an ID, call cve_search."}],"isError":true)" },
     { R"("params":{"name":"cwe_lookup","arguments":{"cwe_id":"not-a-cwe"}}})",     R"("text":"CWE ID must be CWE-N"}],"isError":true)" },
   };
   g_conn = NULL;

@@ -2361,6 +2361,58 @@ static int         g_lookupTxtCount = 0;
 static const char* g_lookupMx[2];
 static int         g_lookupMxCount = 0;
 
+#define LOOKUP_CAA_NO_REPLY 0xFF
+
+typedef struct {
+  const char* mp_name;
+  uint8_t     m_rcode;
+  const char* mp_issuer;
+} LookupCaaName_t;
+
+static LookupCaaName_t g_lookupCaaNames[4];
+static int             g_lookupCaaNameCount = 0;
+
+static int64_t g_lookupCaaNameDelayMs = 0;
+static int64_t g_lookupSoaDelayMs     = 0;
+
+static void static_queryName(const unsigned char* query, char* name_out);
+
+static void static_addLookupCaaName(const char* name, uint8_t rcode, const char* issuer)
+{
+  TEST_ASSERT_TRUE(g_lookupCaaNameCount < (int)(sizeof(g_lookupCaaNames) / sizeof(g_lookupCaaNames[0])));
+  g_lookupCaaNames[g_lookupCaaNameCount++] = (LookupCaaName_t){ name, rcode, issuer };
+}
+
+static const LookupCaaName_t* static_findLookupCaaName(const unsigned char* query)
+{
+  char name[DNS_NAME_TEXT_SIZE];
+  static_queryName(query, name);
+  for (int i = 0; i < g_lookupCaaNameCount; i++)
+    if (strcmp(g_lookupCaaNames[i].mp_name, name) == 0)
+      return &g_lookupCaaNames[i];
+  return NULL;
+}
+
+static void static_answerLookupCaaName(const FakeSentQuery_t* sent, const LookupCaaName_t* caa_name)
+{
+  if (caa_name->m_rcode == LOOKUP_CAA_NO_REPLY)
+    return;
+  if (caa_name->m_rcode != RCODE_NOERROR || caa_name->mp_issuer == NULL)
+  {
+    static_startReplyTo(sent->ma_query, FLAGS_ANSWER, caa_name->m_rcode, 0);
+    static_queueReply(sent->m_fd, g_lookupCaaNameDelayMs, false);
+    return;
+  }
+  size_t issuer_len = strlen(caa_name->mp_issuer);
+  static_startReplyTo(sent->ma_query, FLAGS_ANSWER, RCODE_NOERROR, 1);
+  static_putRecordHead(WIRE_TYPE_CAA, WIRE_CLASS_IN, (uint16_t)(2 + 5 + issuer_len));
+  static_put8(0);
+  static_put8(5);
+  static_putBytes("issue", 5);
+  static_putBytes(caa_name->mp_issuer, issuer_len);
+  static_queueReply(sent->m_fd, g_lookupCaaNameDelayMs, false);
+}
+
 static void static_putTxtString(const char* text, size_t text_len)
 {
   static_putRecordHead(WIRE_TYPE_TXT, WIRE_CLASS_IN, (uint16_t)(1 + text_len));
@@ -2391,6 +2443,12 @@ static void static_answerLookup(const FakeSentQuery_t* sent)
       index = t;
   TEST_ASSERT_TRUE(index >= 0);
 
+  const LookupCaaName_t* caa_name = type == WIRE_TYPE_CAA ? static_findLookupCaaName(sent->ma_query) : NULL;
+  if (caa_name != NULL)
+  {
+    static_answerLookupCaaName(sent, caa_name);
+    return;
+  }
   uint8_t rcode = g_lookupRcodes[index];
   if (rcode != RCODE_NOERROR)
   {
@@ -2435,7 +2493,7 @@ static void static_answerLookup(const FakeSentQuery_t* sent)
     static_startReplyTo(sent->ma_query, FLAGS_ANSWER, RCODE_NOERROR, 1);
     static_putOneRecordOf(type);
   }
-  static_queueReply(sent->m_fd, 0, false);
+  static_queueReply(sent->m_fd, type == WIRE_TYPE_SOA ? g_lookupSoaDelayMs : 0, false);
 }
 
 static void static_resetLookup(void)
@@ -2447,6 +2505,9 @@ static void static_resetLookup(void)
   g_lookupTxtCount  = 1;
   g_lookupMx[0]     = "mx.example.com";
   g_lookupMxCount   = 1;
+  g_lookupCaaNameCount   = 0;
+  g_lookupCaaNameDelayMs = 0;
+  g_lookupSoaDelayMs     = 0;
   g_answerer        = static_answerLookup;
 }
 
@@ -2750,6 +2811,455 @@ void test_lookupDomain_does_not_list_google_workspace_for_a_dot_inside_a_label(v
   TEST_ASSERT_EQUAL_INT(1, record.m_serviceCount);
   TEST_ASSERT_EQUAL_PTR(static_txtService("flexera"), record.ma_services[0]);
   dns_DNSLOOKUPRecordFree(&record);
+}
+
+void test_askCaaClimb_applied_set_is_the_closest_parent_with_records(void)
+{
+  static_resetLookup();
+  static_addLookupCaaName("shop.example.com", RCODE_NXDOMAIN, NULL);
+  static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+  DnsCaaClimb_t climb;
+  TEST_ASSERT_EQUAL_INT(DNS_CAA_CLIMB_ASKED, dns_askCaaClimb("WWW.Shop.Example.com", DNS_LOOKUP_DEADLINE_MS, &climb));
+
+  static const char* const names[] = { "www.shop.example.com", "shop.example.com", "example.com" };
+  TEST_ASSERT_EQUAL_INT(3, g_sentCount);
+  TEST_ASSERT_EQUAL_INT(3, climb.m_nameCount);
+  TEST_ASSERT_EQUAL_STRING("www.shop.example.com", climb.ma_host);
+  for (int i = 0; i < 3; i++)
+  {
+    char name[DNS_NAME_TEXT_SIZE];
+    static_queryName(g_sentQueries[i].ma_query, name);
+    TEST_ASSERT_EQUAL_STRING(names[i], name);
+    TEST_ASSERT_EQUAL_UINT16(WIRE_TYPE_CAA, static_queryType(g_sentQueries[i].ma_query));
+    TEST_ASSERT_EQUAL_INT64(FAKE_START_MS, g_sentQueries[i].m_atMs);
+  }
+  TEST_ASSERT_EQUAL_INT(DNS_ANSWER_NXDOMAIN, climb.ma_answers[1].m_status);
+
+  DnsAppliedCaaRecordSet_t set;
+  dns_findAppliedCaaRecordSet(&climb, 0, &set);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+  TEST_ASSERT_EQUAL_PTR(&climb.ma_answers[2], set.mp_answer);
+  TEST_ASSERT_EQUAL_PTR(climb.ma_host + 9, set.mp_domain);
+  TEST_ASSERT_EQUAL_STRING("example.com", set.mp_domain);
+  TEST_ASSERT_EQUAL_INT(1, set.mp_answer->m_recordCount);
+  static_assertText("letsencrypt.org", 15, &set.mp_answer->mp_caaRecords[0].m_value);
+
+  dns_caaClimbFree(&climb);
+  TEST_ASSERT_EQUAL_INT(0, climb.m_nameCount);
+  TEST_ASSERT_NULL(climb.ma_answers[2].mp_caaRecords);
+  static_assertEverySocketClosed();
+}
+
+void test_findAppliedCaaRecordSet_starts_at_its_first_index(void)
+{
+  static_resetLookup();
+  static_addLookupCaaName("www.example.com", RCODE_NOERROR, "pki.goog");
+  static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+  DnsCaaClimb_t climb;
+  TEST_ASSERT_EQUAL_INT(DNS_CAA_CLIMB_ASKED, dns_askCaaClimb("www.example.com", DNS_LOOKUP_DEADLINE_MS, &climb));
+
+  DnsAppliedCaaRecordSet_t set;
+  dns_findAppliedCaaRecordSet(&climb, 0, &set);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+  TEST_ASSERT_EQUAL_PTR(&climb.ma_answers[0], set.mp_answer);
+  TEST_ASSERT_EQUAL_PTR(climb.ma_host, set.mp_domain);
+  static_assertText("pki.goog", 8, &set.mp_answer->mp_caaRecords[0].m_value);
+
+  dns_findAppliedCaaRecordSet(&climb, 1, &set);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+  TEST_ASSERT_EQUAL_PTR(&climb.ma_answers[1], set.mp_answer);
+  TEST_ASSERT_EQUAL_STRING("example.com", set.mp_domain);
+  dns_caaClimbFree(&climb);
+}
+
+void test_findAppliedCaaRecordSet_is_none_without_caa_records(void)
+{
+  static_resetLookup();
+  DnsCaaClimb_t climb;
+  TEST_ASSERT_EQUAL_INT(DNS_CAA_CLIMB_ASKED, dns_askCaaClimb("www.example.com", DNS_LOOKUP_DEADLINE_MS, &climb));
+  TEST_ASSERT_EQUAL_INT(2, g_sentCount);
+  DnsAppliedCaaRecordSet_t set;
+  dns_findAppliedCaaRecordSet(&climb, 0, &set);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+  TEST_ASSERT_NULL(set.mp_answer);
+  TEST_ASSERT_NULL(set.mp_domain);
+  dns_caaClimbFree(&climb);
+
+  static_resetLookup();
+  static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+  TEST_ASSERT_EQUAL_INT(DNS_CAA_CLIMB_ASKED, dns_askCaaClimb("example.com", DNS_LOOKUP_DEADLINE_MS, &climb));
+  TEST_ASSERT_EQUAL_INT(1, g_sentCount);
+  dns_findAppliedCaaRecordSet(&climb, 1, &set);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+  TEST_ASSERT_NULL(set.mp_answer);
+  dns_caaClimbFree(&climb);
+}
+
+void test_findAppliedCaaRecordSet_failed_question_before_the_set_hides_it(void)
+{
+  static const struct {
+    uint8_t           m_hostCaaRcode;
+    DnsAnswerStatus_t m_failedStatus;
+  } cases[] = {
+    { RCODE_SERVFAIL, DNS_ANSWER_SERVER_ERROR },
+    { RCODE_NXDOMAIN, DNS_ANSWER_TIMEOUT },
+    { RCODE_NOERROR,  DNS_ANSWER_TIMEOUT },
+  };
+  DnsCaaClimb_t            climb;
+  DnsAppliedCaaRecordSet_t set;
+  for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++)
+  {
+    char message[16];
+    snprintf(message, sizeof(message), "case %zu", c);
+    static_resetLookup();
+    g_lookupRcodes[DNS_RECORD_TYPE_CAA] = cases[c].m_hostCaaRcode;
+    static_addLookupCaaName("shop.example.com", LOOKUP_CAA_NO_REPLY, NULL);
+    static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(DNS_CAA_CLIMB_ASKED, dns_askCaaClimb("www.shop.example.com", DNS_LOOKUP_DEADLINE_MS, &climb), message);
+    dns_findAppliedCaaRecordSet(&climb, 0, &set);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED, set.m_status, message);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(cases[c].m_failedStatus, set.m_failedAnswerStatus, message);
+    TEST_ASSERT_NULL_MESSAGE(set.mp_answer, message);
+    TEST_ASSERT_NULL_MESSAGE(set.mp_domain, message);
+    dns_caaClimbFree(&climb);
+  }
+
+  static_resetLookup();
+  static_addLookupCaaName("shop.example.com", RCODE_NOERROR, "pki.goog");
+  static_addLookupCaaName("example.com", RCODE_SERVFAIL, NULL);
+  TEST_ASSERT_EQUAL_INT(DNS_CAA_CLIMB_ASKED, dns_askCaaClimb("www.shop.example.com", DNS_LOOKUP_DEADLINE_MS, &climb));
+  dns_findAppliedCaaRecordSet(&climb, 0, &set);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+  TEST_ASSERT_EQUAL_PTR(&climb.ma_answers[1], set.mp_answer);
+  TEST_ASSERT_EQUAL_STRING("shop.example.com", set.mp_domain);
+  dns_caaClimbFree(&climb);
+}
+
+#define LONG_LABEL_A "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+void test_askCaaClimb_asks_nothing_past_the_name_limit(void)
+{
+  TEST_ASSERT_EQUAL_INT(32, DNS_CAA_CLIMB_MAX_NAME_COUNT);
+  static char long_text[VALIDATE_DOMAIN_NAME_MAX_LEN + 2];
+  memset(long_text, 'a', sizeof(long_text) - 1);
+  long_text[sizeof(long_text) - 1] = '\0';
+
+  static char longest[VALIDATE_DOMAIN_NAME_MAX_LEN + 1];
+  snprintf(longest, sizeof(longest), "%.63s.%.63s.%.63s.%.57s.com", LONG_LABEL_A, LONG_LABEL_A, LONG_LABEL_A, LONG_LABEL_A);
+  TEST_ASSERT_EQUAL_size_t(VALIDATE_DOMAIN_NAME_MAX_LEN, strlen(longest));
+
+  static char deep[2][VALIDATE_DOMAIN_NAME_MAX_LEN + 1];
+  for (int d = 0; d < 2; d++)
+  {
+    deep[d][0] = '\0';
+    for (int i = 0; i < 31 + d; i++)
+      strcat(deep[d], "a.");
+    strcat(deep[d], "example.com");
+  }
+  static const struct {
+    int                            m_hostIndex;
+    int                            m_nameCount;
+    int                            m_sentCount;
+    DnsCaaClimbStatus_t            m_climbStatus;
+    DnsAppliedCaaRecordSetStatus_t m_setStatus;
+  } cases[] = {
+    { 0, 32, 32, DNS_CAA_CLIMB_ASKED,          DNS_APPLIED_CAA_RECORD_SET_KNOWN },
+    { 1, 33,  0, DNS_CAA_CLIMB_TOO_MANY_NAMES, DNS_APPLIED_CAA_RECORD_SET_TOO_MANY_NAMES },
+    { 2, 33,  0, DNS_CAA_CLIMB_TOO_MANY_NAMES, DNS_APPLIED_CAA_RECORD_SET_TOO_MANY_NAMES },
+    { 3,  4,  4, DNS_CAA_CLIMB_ASKED,          DNS_APPLIED_CAA_RECORD_SET_KNOWN },
+  };
+  for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++)
+  {
+    const char* host = cases[c].m_hostIndex < 2 ? deep[cases[c].m_hostIndex] : cases[c].m_hostIndex == 2 ? long_text : longest;
+    static_resetLookup();
+    TEST_ASSERT_EQUAL_INT_MESSAGE(cases[c].m_nameCount, dns_countCaaClimbNames(host), host);
+    DnsCaaClimb_t climb;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(cases[c].m_climbStatus, dns_askCaaClimb(host, DNS_LOOKUP_DEADLINE_MS, &climb), host);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(cases[c].m_sentCount, g_sentCount, host);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(cases[c].m_sentCount, climb.m_nameCount, host);
+    DnsAppliedCaaRecordSet_t set;
+    dns_findAppliedCaaRecordSet(&climb, 0, &set);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(cases[c].m_setStatus, set.m_status, host);
+    dns_caaClimbFree(&climb);
+  }
+}
+
+void test_askCaaClimb_public_suffix_asks_only_itself(void)
+{
+  static_resetLookup();
+  TEST_ASSERT_EQUAL_INT(1, dns_countCaaClimbNames("co.uk"));
+  DnsCaaClimb_t climb;
+  TEST_ASSERT_EQUAL_INT(DNS_CAA_CLIMB_ASKED, dns_askCaaClimb("co.uk", DNS_LOOKUP_DEADLINE_MS, &climb));
+  TEST_ASSERT_EQUAL_INT(1, g_sentCount);
+  TEST_ASSERT_EQUAL_INT(1, climb.m_nameCount);
+  DnsAppliedCaaRecordSet_t set;
+  dns_findAppliedCaaRecordSet(&climb, 0, &set);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+  dns_caaClimbFree(&climb);
+}
+
+void test_askCaaClimb_without_time_left_asks_nothing(void)
+{
+  static const int deadlines[] = { 0, -1 };
+  for (size_t c = 0; c < sizeof(deadlines) / sizeof(deadlines[0]); c++)
+  {
+    static_resetLookup();
+    DnsCaaClimb_t climb;
+    TEST_ASSERT_EQUAL_INT(DNS_CAA_CLIMB_ASKED, dns_askCaaClimb("www.example.com", deadlines[c], &climb));
+    TEST_ASSERT_EQUAL_INT(2, climb.m_nameCount);
+    TEST_ASSERT_EQUAL_INT(0, g_sentCount);
+    TEST_ASSERT_EQUAL_INT(0, g_socketCount);
+    TEST_ASSERT_EQUAL_INT(DNS_ANSWER_TIMEOUT, climb.ma_answers[0].m_status);
+    TEST_ASSERT_EQUAL_INT(DNS_ANSWER_TIMEOUT, climb.ma_answers[1].m_status);
+    DnsAppliedCaaRecordSet_t set;
+    dns_findAppliedCaaRecordSet(&climb, 0, &set);
+    TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED, set.m_status);
+    TEST_ASSERT_EQUAL_INT(DNS_ANSWER_TIMEOUT, set.m_failedAnswerStatus);
+    dns_caaClimbFree(&climb);
+  }
+}
+
+void test_askCaaClimb_failed_allocation_is_no_memory(void)
+{
+  static_resetLookup();
+  g_lookupRcodes[DNS_RECORD_TYPE_CAA] = RCODE_NXDOMAIN;
+  static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+  g_allocationCount = 0;
+  DnsCaaClimb_t            climb;
+  DnsAppliedCaaRecordSet_t set;
+  dns_askCaaClimb("www.example.com", DNS_LOOKUP_DEADLINE_MS, &climb);
+  dns_findAppliedCaaRecordSet(&climb, 0, &set);
+  TEST_ASSERT_EQUAL_PTR(&climb.ma_answers[1], set.mp_answer);
+  dns_caaClimbFree(&climb);
+  int allocation_count = g_allocationCount;
+  TEST_ASSERT_TRUE(allocation_count > 0);
+
+  int failing[] = { 1, allocation_count };
+  for (size_t i = 0; i < sizeof(failing) / sizeof(failing[0]); i++)
+  {
+    static_resetLookup();
+    g_lookupRcodes[DNS_RECORD_TYPE_CAA] = RCODE_NXDOMAIN;
+    static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+    g_failAllocationNumber = failing[i];
+    g_allocationCount      = 0;
+    dns_askCaaClimb("www.example.com", DNS_LOOKUP_DEADLINE_MS, &climb);
+    g_failAllocationNumber = 0;
+    dns_findAppliedCaaRecordSet(&climb, 0, &set);
+    TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED, set.m_status);
+    TEST_ASSERT_EQUAL_INT(DNS_ANSWER_NO_MEMORY, set.m_failedAnswerStatus);
+    dns_caaClimbFree(&climb);
+  }
+}
+
+static bool static_isQueryFor(const FakeSentQuery_t* sent, const char* name)
+{
+  char query_name[DNS_NAME_TEXT_SIZE];
+  static_queryName(sent->ma_query, query_name);
+  return strcmp(query_name, name) == 0;
+}
+
+void test_lookupDomainAndAppliedCaa_asks_only_the_parents(void)
+{
+  static_resetLookup();
+  static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+  DNSLOOKUPRecord_t        record;
+  DnsCaaClimb_t            climb;
+  DnsAppliedCaaRecordSet_t set;
+  TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_OK, dns_lookupDomainAndAppliedCaa("www.example.com", &record, &climb, &set));
+
+  TEST_ASSERT_EQUAL_INT(9, g_sentCount);
+  for (int i = 0; i < DNS_LOOKUP_DOMAIN_RECORD_TYPE_COUNT; i++)
+    TEST_ASSERT_TRUE_MESSAGE(static_isQueryFor(&g_sentQueries[i], "www.example.com"), "an own question");
+  TEST_ASSERT_TRUE(static_isQueryFor(&g_sentQueries[8], "example.com"));
+  TEST_ASSERT_EQUAL_UINT16(WIRE_TYPE_CAA, static_queryType(g_sentQueries[8].ma_query));
+
+  TEST_ASSERT_EQUAL_INT(0, record.ma_answers[DNS_RECORD_TYPE_CAA].m_recordCount);
+  TEST_ASSERT_EQUAL_INT(1, climb.m_nameCount);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+  TEST_ASSERT_EQUAL_PTR(&climb.ma_answers[0], set.mp_answer);
+  TEST_ASSERT_EQUAL_PTR(climb.ma_host, set.mp_domain);
+  TEST_ASSERT_EQUAL_STRING("example.com", set.mp_domain);
+  static_assertText("letsencrypt.org", 15, &set.mp_answer->mp_caaRecords[0].m_value);
+
+  dns_DNSLOOKUPRecordFree(&record);
+  dns_caaClimbFree(&climb);
+  static_assertEverySocketClosed();
+
+  static_resetLookup();
+  static_addLookupCaaName("www.example.com", RCODE_NOERROR, "pki.goog");
+  static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+  TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_OK, dns_lookupDomainAndAppliedCaa("www.example.com", &record, &climb, &set));
+  TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_DOMAIN_RECORD_TYPE_COUNT, g_sentCount);
+  TEST_ASSERT_EQUAL_INT(0, climb.m_nameCount);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+  TEST_ASSERT_EQUAL_PTR(&record.ma_answers[DNS_RECORD_TYPE_CAA], set.mp_answer);
+  TEST_ASSERT_EQUAL_PTR(record.ma_domain, set.mp_domain);
+  dns_DNSLOOKUPRecordFree(&record);
+  dns_caaClimbFree(&climb);
+}
+
+void test_lookupDomainAndAppliedCaa_own_failed_answer_asks_no_parent(void)
+{
+  static_resetLookup();
+  g_lookupRcodes[DNS_RECORD_TYPE_CAA] = RCODE_SERVFAIL;
+  DNSLOOKUPRecord_t        record;
+  DnsCaaClimb_t            climb;
+  DnsAppliedCaaRecordSet_t set;
+  TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_OK, dns_lookupDomainAndAppliedCaa("www.example.com", &record, &climb, &set));
+
+  for (int i = 0; i < g_sentCount; i++)
+    TEST_ASSERT_TRUE_MESSAGE(static_isQueryFor(&g_sentQueries[i], "www.example.com"), "no parent question");
+  TEST_ASSERT_EQUAL_INT(0, climb.m_nameCount);
+  TEST_ASSERT_EQUAL_INT(DNS_ANSWER_SERVER_ERROR, record.ma_answers[DNS_RECORD_TYPE_CAA].m_status);
+  TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED, set.m_status);
+  TEST_ASSERT_EQUAL_INT(DNS_ANSWER_SERVER_ERROR, set.m_failedAnswerStatus);
+  dns_DNSLOOKUPRecordFree(&record);
+  dns_caaClimbFree(&climb);
+}
+
+void test_lookupDomainAndAppliedCaa_domain_without_parent_asks_no_climb(void)
+{
+  static const char* const domains[] = { "example.com", "co.uk" };
+  for (size_t d = 0; d < sizeof(domains) / sizeof(domains[0]); d++)
+  {
+    static_resetLookup();
+    DNSLOOKUPRecord_t        record;
+    DnsCaaClimb_t            climb;
+    DnsAppliedCaaRecordSet_t set;
+    memset(&set, 0xA5, sizeof(set));
+    TEST_ASSERT_EQUAL_INT_MESSAGE(DNS_LOOKUP_OK, dns_lookupDomainAndAppliedCaa(domains[d], &record, &climb, &set), domains[d]);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(DNS_LOOKUP_DOMAIN_RECORD_TYPE_COUNT, g_sentCount, domains[d]);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, climb.m_nameCount, domains[d]);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status, domains[d]);
+    TEST_ASSERT_NULL_MESSAGE(set.mp_answer, domains[d]);
+    TEST_ASSERT_NULL_MESSAGE(set.mp_domain, domains[d]);
+    dns_DNSLOOKUPRecordFree(&record);
+    dns_caaClimbFree(&climb);
+  }
+}
+
+void test_lookupDomainAndAppliedCaa_asks_no_parent_past_the_limit(void)
+{
+  for (int extra = 0; extra <= 1; extra++)
+  {
+    char domain[VALIDATE_DOMAIN_NAME_MAX_LEN + 1] = "";
+    for (int i = 0; i < DNS_LOOKUP_CAA_MAX_PARENT_COUNT + extra; i++)
+      strcat(domain, "a.");
+    strcat(domain, "example.com");
+
+    static_resetLookup();
+    DNSLOOKUPRecord_t        record;
+    DnsCaaClimb_t            climb;
+    DnsAppliedCaaRecordSet_t set;
+    TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_OK, dns_lookupDomainAndAppliedCaa(domain, &record, &climb, &set));
+    if (extra == 0)
+    {
+      TEST_ASSERT_EQUAL_INT(DNS_MAX_QUESTION_COUNT, g_sentCount);
+      TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_CAA_MAX_PARENT_COUNT, climb.m_nameCount);
+      TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+    }
+    else
+    {
+      TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_DOMAIN_RECORD_TYPE_COUNT, g_sentCount);
+      TEST_ASSERT_EQUAL_INT(0, climb.m_nameCount);
+      TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_TOO_MANY_NAMES, set.m_status);
+    }
+    dns_DNSLOOKUPRecordFree(&record);
+    dns_caaClimbFree(&climb);
+  }
+}
+
+void test_lookupDomainAndAppliedCaa_climb_gets_the_time_left(void)
+{
+  static const struct {
+    int64_t m_soaDelayMs;
+    int64_t m_parentDelayMs;
+    bool    m_isKnown;
+    bool    m_isParentAsked;
+  } cases[] = {
+    { 4500,                         0,    true,  true  },
+    {    0,                         3000, true,  true  },
+    { 4500,                         600,  false, true  },
+    { DNS_LOOKUP_DEADLINE_MS + 1000, 0,    false, false },
+  };
+  for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++)
+  {
+    static_resetLookup();
+    g_lookupSoaDelayMs     = cases[c].m_soaDelayMs;
+    g_lookupCaaNameDelayMs = cases[c].m_parentDelayMs;
+    static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+    DNSLOOKUPRecord_t        record;
+    DnsCaaClimb_t            climb;
+    DnsAppliedCaaRecordSet_t set;
+    TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_OK, dns_lookupDomainAndAppliedCaa("www.example.com", &record, &climb, &set));
+    if (cases[c].m_isKnown)
+    {
+      TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_KNOWN, set.m_status);
+      TEST_ASSERT_EQUAL_STRING("example.com", set.mp_domain);
+    }
+    else
+    {
+      TEST_ASSERT_EQUAL_INT(DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED, set.m_status);
+      TEST_ASSERT_EQUAL_INT(DNS_ANSWER_TIMEOUT, set.m_failedAnswerStatus);
+    }
+    bool is_parent_asked = false;
+    for (int i = 0; i < g_sentCount; i++)
+      is_parent_asked = is_parent_asked || static_isQueryFor(&g_sentQueries[i], "example.com");
+    TEST_ASSERT_EQUAL(cases[c].m_isParentAsked, is_parent_asked);
+    dns_DNSLOOKUPRecordFree(&record);
+    dns_caaClimbFree(&climb);
+  }
+}
+
+void test_lookupDomainAndAppliedCaa_failed_lookup_asks_no_climb(void)
+{
+  static const struct {
+    const char*       mp_domain;
+    DnsLookupStatus_t m_status;
+    int               m_sentCount;
+  } cases[] = {
+    { "www.example.com", DNS_LOOKUP_NOT_FOUND,    8 },
+    { "printer.local",   DNS_LOOKUP_INVALID_NAME, 0 },
+  };
+  for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++)
+  {
+    static_resetLookup();
+    memset(g_lookupRcodes, RCODE_NXDOMAIN, sizeof(g_lookupRcodes));
+    DNSLOOKUPRecord_t        record;
+    DnsCaaClimb_t            climb;
+    DnsAppliedCaaRecordSet_t set;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(cases[c].m_status, dns_lookupDomainAndAppliedCaa(cases[c].mp_domain, &record, &climb, &set), cases[c].mp_domain);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(cases[c].m_sentCount, g_sentCount, cases[c].mp_domain);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, climb.m_nameCount, cases[c].mp_domain);
+    dns_DNSLOOKUPRecordFree(&record);
+    dns_caaClimbFree(&climb);
+  }
+}
+
+void test_lookupDomainAndAppliedCaa_climb_out_of_memory_is_no_memory(void)
+{
+  DNSLOOKUPRecord_t        record;
+  DnsCaaClimb_t            climb;
+  DnsAppliedCaaRecordSet_t set;
+  static_resetLookup();
+  g_lookupRcodes[DNS_RECORD_TYPE_CAA] = RCODE_NXDOMAIN;
+  static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+  g_allocationCount = 0;
+  TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_OK, dns_lookupDomainAndAppliedCaa("www.example.com", &record, &climb, &set));
+  TEST_ASSERT_EQUAL_STRING("example.com", set.mp_domain);
+  dns_DNSLOOKUPRecordFree(&record);
+  dns_caaClimbFree(&climb);
+  int allocation_count = g_allocationCount;
+
+  static_resetLookup();
+  g_lookupRcodes[DNS_RECORD_TYPE_CAA] = RCODE_NXDOMAIN;
+  static_addLookupCaaName("example.com", RCODE_NOERROR, "letsencrypt.org");
+  g_failAllocationNumber = allocation_count;
+  g_allocationCount      = 0;
+  TEST_ASSERT_EQUAL_INT(DNS_LOOKUP_NO_MEMORY, dns_lookupDomainAndAppliedCaa("www.example.com", &record, &climb, &set));
+  g_failAllocationNumber = 0;
+  dns_DNSLOOKUPRecordFree(&record);
+  dns_caaClimbFree(&climb);
 }
 
 #define TXT_SERVICES_HASH 0xa13e62b2e62a3a36ULL
@@ -3841,6 +4351,21 @@ int main(void)
   RUN_TEST(test_lookupDomain_finds_every_txt_service_by_its_whole_evidence);
   RUN_TEST(test_lookupDomain_lists_google_workspace_only_with_a_google_mx);
   RUN_TEST(test_lookupDomain_does_not_list_google_workspace_for_a_dot_inside_a_label);
+  RUN_TEST(test_askCaaClimb_applied_set_is_the_closest_parent_with_records);
+  RUN_TEST(test_findAppliedCaaRecordSet_starts_at_its_first_index);
+  RUN_TEST(test_findAppliedCaaRecordSet_is_none_without_caa_records);
+  RUN_TEST(test_findAppliedCaaRecordSet_failed_question_before_the_set_hides_it);
+  RUN_TEST(test_askCaaClimb_asks_nothing_past_the_name_limit);
+  RUN_TEST(test_askCaaClimb_public_suffix_asks_only_itself);
+  RUN_TEST(test_askCaaClimb_without_time_left_asks_nothing);
+  RUN_TEST(test_askCaaClimb_failed_allocation_is_no_memory);
+  RUN_TEST(test_lookupDomainAndAppliedCaa_asks_only_the_parents);
+  RUN_TEST(test_lookupDomainAndAppliedCaa_own_failed_answer_asks_no_parent);
+  RUN_TEST(test_lookupDomainAndAppliedCaa_domain_without_parent_asks_no_climb);
+  RUN_TEST(test_lookupDomainAndAppliedCaa_asks_no_parent_past_the_limit);
+  RUN_TEST(test_lookupDomainAndAppliedCaa_climb_gets_the_time_left);
+  RUN_TEST(test_lookupDomainAndAppliedCaa_failed_lookup_asks_no_climb);
+  RUN_TEST(test_lookupDomainAndAppliedCaa_climb_out_of_memory_is_no_memory);
   RUN_TEST(test_txtServices_table_is_pinned);
   RUN_TEST(test_checkTakeover_asks_each_name_of_the_chain);
   RUN_TEST(test_checkTakeover_suffix_must_end_at_a_dot);

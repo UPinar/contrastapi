@@ -240,6 +240,23 @@ void __wrap_dns_answerFree(DnsAnswer_t* answer)
   answer->m_status = status;
 }
 
+DnsCaaClimbStatus_t __real_dns_askCaaClimb(const char* host, int deadline_ms, DnsCaaClimb_t* climb_out);
+
+DnsCaaClimbStatus_t __wrap_dns_askCaaClimb(const char* host, int deadline_ms, DnsCaaClimb_t* climb_out)
+{
+  DnsCaaClimbStatus_t status = __real_dns_askCaaClimb(host, 0, climb_out);
+  if (status == DNS_CAA_CLIMB_ASKED)
+    __wrap_dns_askQuestions(climb_out->ma_questions, climb_out->m_nameCount, deadline_ms, climb_out->ma_answers);
+  return status;
+}
+
+void __wrap_dns_caaClimbFree(DnsCaaClimb_t* climb)
+{
+  for (int i = 0; i < climb->m_nameCount; i++)
+    __wrap_dns_answerFree(&climb->ma_answers[i]);
+  climb->m_nameCount = 0;
+}
+
 static DnsLookupStatus_t   g_takeoverStatus;
 static bool                g_hasTakeoverChain;
 static const char*         g_takeoverLastName;
@@ -2726,6 +2743,7 @@ void test_scanNextCtDomains_host_past_the_question_limit_gives_no_value(void)
     {
       TEST_ASSERT_FALSE(g_ctRecords[0].m_hasValue);
       TEST_ASSERT_EQUAL_INT(0, g_dnsAskCallCount);
+      TEST_ASSERT_EQUAL_STRING("R", g_callOrder);
     }
     else
     {

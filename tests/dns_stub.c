@@ -59,6 +59,28 @@ void dns_DNSLOOKUPRecordFree(DNSLOOKUPRecord_t* record)
   memset(record, 0, sizeof(*record));
 }
 
+DnsAnswerStatus_t g_stub_CAACLIMB_answer_status = DNS_ANSWER_TIMEOUT;
+
+int g_stub_CAACLIMB_free_count = 0;
+
+DnsLookupStatus_t dns_lookupDomainAndAppliedCaa(const char* domain, DNSLOOKUPRecord_t* record_out, DnsCaaClimb_t* climb_out, DnsAppliedCaaRecordSet_t* applied_caa_out)
+{
+  memset(climb_out, 0, sizeof(*climb_out));
+  memset(applied_caa_out, 0, sizeof(*applied_caa_out));
+  DnsLookupStatus_t status = dns_lookupDomain(domain, record_out);
+  if (status != DNS_LOOKUP_OK || g_stub_CAACLIMB_answer_status == DNS_ANSWER_OK)
+    return status;
+  applied_caa_out->m_status             = DNS_APPLIED_CAA_RECORD_SET_QUESTION_FAILED;
+  applied_caa_out->m_failedAnswerStatus = g_stub_CAACLIMB_answer_status;
+  return status;
+}
+
+void dns_caaClimbFree(DnsCaaClimb_t* climb)
+{
+  g_stub_CAACLIMB_free_count++;
+  climb->m_nameCount = 0;
+}
+
 DnsLookupStatus_t g_stub_DNSTAKEOVERCHECK_status = DNS_LOOKUP_OK;
 
 static const DnsTakeoverSuffix_t STUB_AZURE_CLOUDAPP = { "Microsoft Azure", "cloudapp.net" };

@@ -332,7 +332,11 @@ bin/test_watchlist_domain: tests/test_watchlist_domain.c $(WATCHLIST_DOMAIN_LANE
 # records what each call got, and runs a fake clock. It answers the TLS probe, the SSL Blacklist
 # and the TLS record the same way. It answers the registry server lookup, the registry ask,
 # the RDAP record and time the same way too. So no object of db.c, db_watchlist.c, quota.c,
-# dns.c, emailcheck.c, tlsprobe.c, registryask.c, header_fetch.c or throttle.c is linked.
+# emailcheck.c, tlsprobe.c, registryask.c, header_fetch.c or throttle.c is linked.
+# dns.o is linked for the CAA climb of the ct lane. dns_countCaaClimbNames and
+# dns_findAppliedCaaRecordSet send nothing. dns_askCaaClimb and dns_caaClimbFree are wrapped,
+# since their calls to dns_askQuestions and dns_answerFree stay inside dns.o. dns_table.o and
+# -lresolv only let it link.
 # usagelog.o is the real one, so a cap line goes through the real once-a-day rule. Its lines read
 # the fake clock, and the test takes them out with usagelog_drainLines. monotonic.o sets the
 # deadline of the file writer, which the test never starts.
@@ -346,10 +350,12 @@ bin/test_watchlist_domain: tests/test_watchlist_domain.c $(WATCHLIST_DOMAIN_LANE
 # The ct lane is answered the same way: the Cert Spotter key and walk, the hold, the window of
 # the share, the CAA questions and the ct record. So no object of certspotter.c is linked.
 bin/test_watchlist_domain_scan: tests/test_watchlist_domain_scan.c $(WATCHLIST_DOMAIN_LANE_OBJS) obj/watchlist/watchlist_domain_scan.o obj/datetime.o obj/utf8.o obj/registryask_table.o obj/validate.o obj/ipguard.o obj/emailcheck_table.o obj/tlsprobe_table.o \
-                     obj/well_known.o obj/robotstxt.o obj/securitytxt.o obj/bytes.o obj/header_check.o obj/etld.o obj/etld_table.o obj/usagelog.o obj/monotonic.o $(UNITY_OBJ) | bin
-	$(CC) $(TEST_CFLAGS) -o $@ $^ -lcrypto -lcurl -Wl,--wrap=db_claimDomainLaneScans,--wrap=db_recordDnsScan,--wrap=quota_dbReserve \
+                     obj/well_known.o obj/robotstxt.o obj/securitytxt.o obj/bytes.o obj/header_check.o obj/etld.o obj/etld_table.o obj/usagelog.o obj/monotonic.o \
+                     obj/dns.o obj/dns_table.o $(UNITY_OBJ) | bin
+	$(CC) $(TEST_CFLAGS) -o $@ $^ -lcrypto -lcurl -lresolv -Wl,--wrap=db_claimDomainLaneScans,--wrap=db_recordDnsScan,--wrap=quota_dbReserve \
 	  -Wl,--wrap=db_recordTlsScan,--wrap=db_SSLCHECK,--wrap=tlsprobe_probeHost \
 	  -Wl,--wrap=dns_askQuestions,--wrap=dns_answerFree,--wrap=dns_checkTakeover,--wrap=monotonic_nowMs \
+	  -Wl,--wrap=dns_askCaaClimb,--wrap=dns_caaClimbFree \
 	  -Wl,--wrap=emailcheck_checkDomain -Wl,--wrap=emailcheck_EMAILAUTHCHECKRecordFree,--wrap=emailcheck_kindId \
 	  -Wl,--wrap=dns_resetQuestionCount,--wrap=dns_readQuestionCount \
 	  -Wl,--wrap=registryask_tryFindServer,--wrap=registryask_askDomain,--wrap=db_recordRdapWhoisScan,--wrap=time \
@@ -537,7 +543,7 @@ bin/test_emaildata: tests/test_emaildata.c obj/emaildata.o obj/validate.o obj/ip
 # --wrap=dns_askQuestions: the answers are fakes, and the real dns_answerFree frees them.
 # --wrap=monotonic_nowMs: the deadline of the second round runs on a fake clock.
 # --wrap=emailauth_parseDkim: a counter tells how many DKIM records the check reads.
-bin/test_emailcheck: tests/test_emailcheck.c obj/emailcheck.o obj/emailcheck_table.o obj/emailauth.o obj/emaildata.o obj/dns.o obj/dns_table.o obj/monotonic.o obj/validate.o obj/ipguard.o obj/bytes.o $(UNITY_OBJ) | bin
+bin/test_emailcheck: tests/test_emailcheck.c obj/emailcheck.o obj/emailcheck_table.o obj/emailauth.o obj/emaildata.o obj/dns.o obj/dns_table.o obj/etld.o obj/etld_table.o obj/monotonic.o obj/validate.o obj/ipguard.o obj/bytes.o $(UNITY_OBJ) | bin
 	$(CC) $(TEST_CFLAGS) -o $@ $^ -Wl,--wrap=dns_askQuestions,--wrap=monotonic_nowMs,--wrap=emailauth_parseDkim -lcrypto -lresolv
 
 # ipguard-registry checks the ipguard tables against the snapshot of IANA's
@@ -734,7 +740,7 @@ bin/test_imageindicator: tests/test_imageindicator.c obj/imageindicator.o $(UNIT
 # --wrap=SSL_connect: a test checks the options of each handshake step.
 # --wrap=ERR_peek_last_error: a test hands the probe an error of another library.
 # --wrap=SSL_ctrl: a test makes a server look as if it sent no renegotiation_info extension.
-bin/test_tlsprobe: tests/test_tlsprobe.c obj/tlsprobe.o obj/datetime.o obj/dns.o obj/dns_table.o obj/monotonic.o obj/netconnect.o obj/validate.o obj/ipguard.o obj/bytes.o $(UNITY_OBJ) | bin
+bin/test_tlsprobe: tests/test_tlsprobe.c obj/tlsprobe.o obj/datetime.o obj/dns.o obj/dns_table.o obj/etld.o obj/etld_table.o obj/monotonic.o obj/netconnect.o obj/validate.o obj/ipguard.o obj/bytes.o $(UNITY_OBJ) | bin
 	$(CC) $(TEST_CFLAGS) -o $@ $^ \
 	  -Wl,--wrap=socket,--wrap=connect,--wrap=getsockopt,--wrap=poll,--wrap=__poll_chk,--wrap=close,--wrap=clock_gettime \
 	  -Wl,--wrap=dns_askQuestions,--wrap=SSL_CTX_set_default_verify_paths,--wrap=X509_STORE_CTX_new,--wrap=X509_verify,--wrap=SSL_connect \
@@ -876,13 +882,13 @@ bin/test_abuseipdb: tests/test_abuseipdb.c obj/external/abuseipdb.o obj/retryaft
 # certspotter.o adds names with subdomain.o. subdomain.o asks with dns.o and reads SPF with
 # emailauth.o, so the link takes those and their libraries too. No test here asks DNS.
 # quota_stub.o answers the reservation the walk makes before each request.
-bin/test_certspotter: tests/test_certspotter.c obj/external/certspotter.o obj/subdomain.o obj/emailauth.o obj/dns.o obj/dns_table.o obj/monotonic.o obj/retryafter.o obj/validate.o obj/ipguard.o obj/jsonread.o $(HTTP_STUB_OBJ) $(QUOTA_STUB_OBJ) obj/bytes.o $(UNITY_OBJ) | bin
+bin/test_certspotter: tests/test_certspotter.c obj/external/certspotter.o obj/subdomain.o obj/emailauth.o obj/dns.o obj/dns_table.o obj/etld.o obj/etld_table.o obj/monotonic.o obj/retryafter.o obj/validate.o obj/ipguard.o obj/jsonread.o $(HTTP_STUB_OBJ) $(QUOTA_STUB_OBJ) obj/bytes.o $(UNITY_OBJ) | bin
 	$(CC) $(TEST_CFLAGS) -o $@ $^ -lcrypto -lresolv
 
 # bin/test_subdomain links the real subdomain.c with the real emailauth.o and dns.o.
 # --wrap=dns_askQuestions: the answers are fakes, and the real dns_answerFree frees them.
 # --wrap=dns_answerFree counts the answers freed. --wrap=getrandom: the probe labels are fixed.
-bin/test_subdomain: tests/test_subdomain.c obj/subdomain.o obj/emailauth.o obj/dns.o obj/dns_table.o obj/monotonic.o obj/validate.o obj/ipguard.o obj/bytes.o $(UNITY_OBJ) | bin
+bin/test_subdomain: tests/test_subdomain.c obj/subdomain.o obj/emailauth.o obj/dns.o obj/dns_table.o obj/etld.o obj/etld_table.o obj/monotonic.o obj/validate.o obj/ipguard.o obj/bytes.o $(UNITY_OBJ) | bin
 	$(CC) $(TEST_CFLAGS) -o $@ $^ -Wl,--wrap=dns_askQuestions -Wl,--wrap=getrandom -Wl,--wrap=dns_answerFree -lcrypto -lresolv
 
 # bin/test_whois links the real whois.c, its table, and the real rdap_table.c, so a listed
@@ -896,7 +902,7 @@ bin/test_subdomain: tests/test_subdomain.c obj/subdomain.o obj/emailauth.o obj/d
 # --wrap=monotonic_nowMs: the deadlines run on a fake clock. --wrap=dns_askQuestions: the A
 # and AAAA answers are fakes. --wrap=malloc makes the answer's buffer fail, and
 # --wrap=explicit_bzero records how much of it is cleared.
-bin/test_whois: tests/test_whois.c obj/external/whois.o obj/external/whois_table.o obj/external/rdap_table.o obj/dns.o obj/dns_table.o obj/monotonic.o obj/netconnect.o obj/validate.o obj/ipguard.o obj/bytes.o obj/datetime.o $(UNITY_OBJ) | bin
+bin/test_whois: tests/test_whois.c obj/external/whois.o obj/external/whois_table.o obj/external/rdap_table.o obj/dns.o obj/dns_table.o obj/etld.o obj/etld_table.o obj/monotonic.o obj/netconnect.o obj/validate.o obj/ipguard.o obj/bytes.o obj/datetime.o $(UNITY_OBJ) | bin
 	$(CC) $(TEST_CFLAGS) -o $@ $^ \
 	  -Wl,--wrap=socket,--wrap=connect,--wrap=getsockopt,--wrap=send,--wrap=poll,--wrap=__poll_chk,--wrap=close,--wrap=monotonic_nowMs \
 	  -Wl,--wrap=dns_askQuestions,--wrap=malloc,--wrap=explicit_bzero,--wrap=__explicit_bzero_chk -lresolv -lcrypto
@@ -933,7 +939,7 @@ bin/test_usagelog: tests/test_usagelog.c obj/usagelog.o obj/monotonic.o $(UNITY_
 # dns_askQuestions runs against a fake network, a fake clock and fake name servers.
 # -D_FORTIFY_SOURCE=2 can turn poll into __poll_chk and recv into __recv_chk, so both are
 # wrapped too. This build of dns.o calls __poll_chk and plain recv.
-bin/test_dns: tests/test_dns.c obj/dns.o obj/dns_table.o obj/monotonic.o obj/validate.o obj/ipguard.o obj/bytes.o $(UNITY_OBJ) | bin
+bin/test_dns: tests/test_dns.c obj/dns.o obj/dns_table.o obj/etld.o obj/etld_table.o obj/monotonic.o obj/validate.o obj/ipguard.o obj/bytes.o $(UNITY_OBJ) | bin
 	$(CC) $(TEST_CFLAGS) -o $@ $^ -Wl,--wrap=malloc,--wrap=calloc,--wrap=strdup \
 	  -Wl,--wrap=socket,--wrap=connect,--wrap=send,--wrap=recv,--wrap=__recv_chk,--wrap=poll,--wrap=__poll_chk,--wrap=close,--wrap=clock_gettime \
 	  -Wl,--wrap=__res_ninit,--wrap=__res_nclose -lresolv -lcrypto

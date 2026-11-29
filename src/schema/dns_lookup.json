@@ -174,6 +174,55 @@
       },
       "required": []
     },
+    "applied_caa": {
+      "type": "object",
+      "description": "The CAA records that apply to the domain: those of the first name, from the domain up to its registered domain, that holds CAA records. A CA may also ask the public suffix, which is not asked here. A flags-128 record whose tag the CA does not know forbids issuing. cert_search lists issued certificates. ssl_check shows the issuer of the live certificate.",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "description": "too_many_names, or the code of the failed CAA question: server_error, truncated, malformed_answer, timeout, not_public_name or no_resolver."
+        },
+        "record_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name that holds the records. null when no name holds CAA records; records is then null too."
+        },
+        "records": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "flags": {
+                "type": "integer",
+                "description": "128 marks a critical record."
+              },
+              "tag": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "flags",
+              "tag",
+              "value"
+            ]
+          }
+        }
+      },
+      "required": [
+        "available"
+      ]
+    },
     "non_public_addresses": {
       "type": "array",
       "items": {
@@ -224,6 +273,7 @@
     "domain",
     "records",
     "unavailable",
+    "applied_caa",
     "non_public_addresses",
     "services",
     "summary",
