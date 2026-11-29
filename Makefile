@@ -1060,10 +1060,10 @@ FUZZ_SERVER_OBJS = $(patsubst tests/%,obj/fuzz/tests/%,$(patsubst obj/%,obj/fuzz
 FUZZ_JSONREAD_OBJS = $(addprefix obj/fuzz/, jsonread.o bytes.o jsonrpc.o jsonbuf.o utf8.o)
 FUZZ_QUERY_OBJS    = $(addprefix obj/fuzz/, query.o bytes.o)
 FUZZ_NET_OBJS      = $(addprefix obj/fuzz/, robotstxt.o securitytxt.o datetime.o header_check.o emailauth.o cvss.o retryafter.o \
-                       external/rdap.o external/rdap_table.o external/whois.o external/whois_table.o external/cveservices.o dns.o dns_table.o \
+                       external/rdap.o external/rdap_table.o external/whois.o external/whois_table.o external/cveservices.o dns.o dns_table.o etld.o etld_table.o \
                        monotonic.o netconnect.o validate.o ipguard.o jsonread.o bytes.o utf8.o) \
                      obj/fuzz/tests/http_stub.o
-FUZZ_DNS_OBJS      = $(addprefix obj/fuzz/, dns.o bytes.o dns_table.o monotonic.o validate.o ipguard.o)
+FUZZ_DNS_OBJS      = $(addprefix obj/fuzz/, dns.o bytes.o dns_table.o etld.o etld_table.o monotonic.o validate.o ipguard.o)
 FUZZ_X402_OBJS     = $(addprefix obj/fuzz/, x402.o jsonbuf.o utf8.o jsonread.o bytes.o)
 FUZZ_X402_SOLANA_OBJS = obj/fuzz/x402_solana.o
 FUZZ_X402_FACILITATOR_OBJS = $(addprefix obj/fuzz/, x402_facilitator.o x402.o x402_solana.o jsonbuf.o utf8.o jsonread.o bytes.o) \
