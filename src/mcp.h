@@ -58,6 +58,8 @@
   "then adds their answers. It says what it keeps about the "   \
   "caller. "                                                    \
   "It follows the redirect chain of a URL and lists each hop. " \
+  "A call costs 1 credit unless the tool's description states " \
+  "another price. "                                             \
   "A call with no API key and no credits left can pay per "     \
   "call with x402 in USDC on Solana."
 

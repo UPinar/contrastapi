@@ -886,7 +886,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("published_before":{"type":"string","maxLength":31,"description":"YYYY-MM-DD"},)json"
       R"json("kev_added_after":{"type":"string","maxLength":31,"description":"YYYY-MM-DD; only CVEs added to CISA KEV on or after this date and still in it"},)json"
       R"json("include_rejected":{"type":"boolean","description":"Also list the CVEs that NVD marks Rejected"},)json"
-      R"json("sort":{"type":"string","enum":["published_time","epss","cvss","kev_date_added"],"maxLength":15,"description":"kev_date_added needs in_kev=true or kev_added_after"},)json"
+      R"json("sort":{"type":"string","enum":["published_time","epss","cvss","kev_date_added"],"maxLength":15,"description":"Sort order, highest or newest first. Default published_time. kev_date_added needs in_kev=true or kev_added_after"},)json"
       R"json("limit":{"type":"integer","minimum":1,"maximum":100,"default":20,"description":"CVEs per page"},)json"
       R"json("offset":{"type":"integer","minimum":0,"maximum":10000,"default":0,"description":"CVEs to skip; pass next_offset of the previous page"})json"
       R"json(},"additionalProperties":false})json"
@@ -924,7 +924,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
     R"json({"name":"kev_lookup","title":"CISA KEV Lookup","description":"CISA KEV entry of a CVE: required action, patch deadline, ransomware use. A removed CVE gives in_kev false, a never-listed one the tool error \"KEV entry not found\". Full CVE record: cve_lookup. CVEs in KEV now: cve_search with in_kev=true. How exposed is the product, and is it still supported? Find its CPE names with cpe_search, then call product_exposure. Is the exploit code public? Call cve_exploit. Will the KEV entry change? Watch it: call watchlist_edit with endpoint kev_lookup (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
-      R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID"})json"
+      R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID, e.g. CVE-2021-44228"})json"
       R"json(},"required":["cve_id"],"additionalProperties":false})json"
       R"json(,"outputSchema":{"type":"object","description":"A CVE in CISA KEV now or removed from it. A CVE never listed gets the tool error KEV entry not found.","properties":{)json"
       R"json("cve_id":{"type":"string"},)json"
@@ -943,7 +943,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["cve_id","in_kev","date_added","vendor_project","product","patch_deadline","required_action","known_ransomware_use","vulnerability_name","short_description","notes","cwes","date_removed","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"cwe_lookup","title":"CWE Lookup","description":"CWE weakness details (description, mitigations, examples, OWASP Top 10 category in 2021 and 2025), with how many CVEs and CISA KEV entries name it. To list them, call the cve_search tool with its cwe_id argument; add in_kev=true for the exploited ones. Broader weakness? Call cwe_lookup with parent_cwe.",)json"
+    R"json({"name":"cwe_lookup","title":"CWE Lookup","description":"CWE weakness details (description, mitigations, examples, OWASP Top 10 category in 2021 and 2025), with how many CVEs and CISA KEV entries name it. An unknown CWE ID is answered with the error \"CWE not found\". To list the CVEs, call the cve_search tool with its cwe_id argument; add in_kev=true for the exploited ones. Broader weakness? Read parent_cwe in the answer and send that value as cwe_id.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("cwe_id":{"type":"string","maxLength":16,"description":"CWE ID, e.g. CWE-79"})json"
       R"json(},"required":["cwe_id"],"additionalProperties":false})json"
@@ -969,7 +969,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
     R"json({"name":"cve_risk_score","title":"CVE Risk Score","description":"Composite risk score of a CVE, 0-100, for patch priority. It reads EPSS, CISA KEV, Metasploit, CVSS, NVD and CNA exploit references, and ExploitDB. has_public_poc is null when no source names an exploit. For many CVEs, call cve_triage_bulk (1 credit each, up to 50). Where is the public exploit code? Call cve_exploit.",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
-      R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID"})json"
+      R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID, e.g. CVE-2021-44228"})json"
       R"json(},"required":["cve_id"],"additionalProperties":false})json"
       R"json(,"outputSchema":{"type":"object","properties":{)json"
       R"json("score":{"type":"number","description":"0-100: the three component scores added up, rounded to 0.1."},)json"
@@ -981,7 +981,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"CVE Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
     R"json({"name":"cve_exploit","title":"CVE Exploit Intelligence","description":"Public exploit intelligence (GitHub PoCs, Metasploit, NVD and CNA exploit references, ExploitDB). GitHub PoC repositories are listed but not counted as proof of a public exploit. For a single patch-priority score, call cve_risk_score. Which products does the exploited CVE hit? Call cve_products. Will new exploit code appear? Watch it: call watchlist_edit with endpoint cve_exploit (Pro key).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
-      R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID"})json"
+      R"json("cve_id":{"type":"string","maxLength":24,"description":"CVE ID, e.g. CVE-2021-44228"})json"
       R"json(},"required":["cve_id"],"additionalProperties":false})json"
       R"json(,"outputSchema":{"type":"object","properties":{)json"
       R"json("cve_id":{"type":"string"},)json"
@@ -1457,7 +1457,7 @@ void test_tools_list_is_the_whole_catalogue(void)
       R"json("credits":{"type":"object","properties":{"charged":{"type":"integer","description":"Credits this call cost; 0 for a free tool."},"remaining":{"type":"integer","description":"Credits left in the budget window. Absent when not paid from a credit budget."}},"required":["charged"]})json"
       R"json(},"required":["target","asn","asn_name","asn_country","prefix","ipv4_prefix_count","ipv6_prefix_count","limit","offset","next_offset","ipv4_prefixes","ipv6_prefixes","credits"]})json"
       R"json(,"annotations":{"readOnlyHint":true,"openWorldHint":false},"_meta":{"com.contrastcyber/category":"IP Intelligence","com.contrastcyber/credits":{"per_call":1}}})json",
-    R"json({"name":"d3fend_for_attack","title":"D3FEND Defenses for ATT&CK","description":"MITRE D3FEND defenses that counter a MITRE ATT&CK technique. A technique id such as T1055 also matches its sub-techniques. Source: MITRE D3FEND (MIT license). Defenses of the broader technique? Call d3fend_for_attack with subtechnique_of.",)json"
+    R"json({"name":"d3fend_for_attack","title":"D3FEND Defenses for ATT&CK","description":"List the MITRE D3FEND defenses that counter a MITRE ATT&CK technique. A technique id such as T1055 also matches its sub-techniques. An id that no defense counters answers with empty defenses and attack_techniques lists, not an error. Defenses of the broader technique? Read subtechnique_of in the answer and send that value as attack_technique_id. Source: MITRE D3FEND (MIT license).",)json"
       R"json("inputSchema":{"type":"object","properties":{)json"
       R"json("attack_technique_id":{"type":"string","maxLength":9,"description":"MITRE ATT&CK technique id in upper case, e.g. T1055 or T1055.012"})json"
       R"json(},"required":["attack_technique_id"],"additionalProperties":false})json"
@@ -6770,7 +6770,7 @@ void test_tool_EPSSRISERS_uncomputable_window_is_a_result(void)
   TEST_ASSERT_EQUAL_INT(1, g_stub_EPSSRISERS_call_count);
 }
 
-#define TEST_TOOLS_LIST_MAX_BYTE_COUNT 199168
+#define TEST_TOOLS_LIST_MAX_BYTE_COUNT 199680
 
 #define TEST_MCP_TOOL_DESCRIPTION_MAX_LEN 640
 
@@ -8399,7 +8399,7 @@ void test_mcp_buildToolErrorResult_is_the_tool_error_content(void)
 
 void test_mcp_server_instructions_name_x402_pay_per_call(void)
 {
-  static_assertEndsWith(MCP_SERVER_INSTRUCTIONS, "A call with no API key and no credits left can pay per call with x402 in USDC on Solana.");
+  static_assertEndsWith(MCP_SERVER_INSTRUCTIONS, "A call costs 1 credit unless the tool's description states another price. A call with no API key and no credits left can pay per call with x402 in USDC on Solana.");
 }
 
 void test_registration_gate_test_count(void)
