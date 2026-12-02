@@ -74,7 +74,7 @@ $$;
 
 SELECT api.fn_billing_lemonsqueezy_revoke(pg_temp.t_uuid('e', 1203), 'order_refunded', '8003');
 SELECT api.fn_billing_lemonsqueezy_revoke(pg_temp.t_uuid('e', 1201), 'order_refunded', '8001');
-SELECT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1204), '8004', '9004', 1793506844, 1796185244);
+SELECT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1204), '8004', '9004', 1793506844, 4096185244);
 DO $$
 BEGIN
   ASSERT api.fn_billing_claim(pg_temp.t_uuid('a', 1003), pg_temp.t_billing_hash(1003)) = 'revoked',
@@ -84,7 +84,7 @@ BEGIN
          'a revoked claimed order answers revoked';
 
   ASSERT api.fn_billing_claim(pg_temp.t_uuid('a', 1004), pg_temp.t_billing_hash(1004)) = 'claimed', 'an order with an expiry is claimed';
-  ASSERT (pg_temp.t_ak(pg_temp.t_billing_hash(1004))).expires_at = to_timestamp(1796185244), 'the claim copies the expiry of the order';
+  ASSERT (pg_temp.t_ak(pg_temp.t_billing_hash(1004))).expires_at = to_timestamp(4096185244), 'the claim copies the expiry of the order';
 
   BEGIN
     PERFORM api.fn_billing_claim(pg_temp.t_uuid('a', 1006), upper(pg_temp.t_billing_hash(1006)));
@@ -259,36 +259,36 @@ BEGIN
          'a cancel before its order answers unknown';
   ASSERT api.fn_billing_lemonsqueezy_revoke(pg_temp.t_uuid('e', 1653), 'subscription_expired', '8102') = 'unknown',
          'an expiry before its order answers unknown';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1654), '8103', '9103', 1793506853, 1796185253) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1654), '8103', '9103', 1793506853, 4096185253) = 'unknown',
          'the cancel of 8103 answers unknown';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1655), '8104', '9104', 1793506854, 1796185254) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1655), '8104', '9104', 1793506854, 4096185254) = 'unknown',
          'the cancel of 8104 answers unknown';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 1656), '8104', '9114', 1793506855) = 'unknown',
          'a resume before its order answers unknown';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1657), '8105', '9105', 1793506857, 1796185257) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1657), '8105', '9105', 1793506857, 4096185257) = 'unknown',
          'the newer cancel of 8105 comes first and answers unknown';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1658), '8105', '9115', 1793506856, 1796185256) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1658), '8105', '9115', 1793506856, 4096185256) = 'unknown',
          'the older cancel of 8105 comes second and answers unknown';
   INSERT INTO billing_events (provider, provider_event_ref, event_name, provider_order_ref, provider_subscription_ref, received_at,
                               billing_action, provider_updated_at, expires_at)
   VALUES ('lemonsqueezy', pg_temp.t_uuid('e', 1660), 'subscription_cancelled', '8106', '9106', now() - interval '2 minutes',
-          'set_expiry', to_timestamp(1793506860), to_timestamp(1796185260)),
+          'set_expiry', to_timestamp(1793506860), to_timestamp(4096185260)),
          ('lemonsqueezy', pg_temp.t_uuid('e', 1659), 'subscription_cancelled', '8106', '9116', now() - interval '1 minute',
-          'set_expiry', to_timestamp(1793506860), to_timestamp(1796185259)),
+          'set_expiry', to_timestamp(1793506860), to_timestamp(4096185259)),
          ('manual', 'np-8107-refund', 'order_refunded', '8107', NULL, now(), 'revoke', NULL, NULL),
          ('manual', 'np-8107-cancel', 'subscription_cancelled', '8107', 'np-9107', now(),
-          'set_expiry', to_timestamp(1793506870), to_timestamp(1796185270));
+          'set_expiry', to_timestamp(1793506870), to_timestamp(4096185270));
   ASSERT api.fn_billing_lemonsqueezy_revoke(pg_temp.t_uuid('e', 1661), 'order_refunded', '8109') = 'unknown',
          'the refund of the ref 8109 answers unknown';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1662), '8109', '9109', 1793506869, 1796185269) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1662), '8109', '9109', 1793506869, 4096185269) = 'unknown',
          'the cancel of the ref 8109 answers unknown';
   ASSERT api.fn_billing_event_record('lemonsqueezy', pg_temp.t_uuid('e', 1663), 'order_refunded', '8110', NULL) = 'applied',
          'a partial refund before its order is recorded';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 1671), '8111', '9111', 1793506871) = 'unknown',
          'the lone resume of 8111 answers unknown';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1672), '8112', '9112', 1793506872, 1796185272) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1672), '8112', '9112', 1793506872, 4096185272) = 'unknown',
          'the cancel of 8112 with the lower event id answers unknown';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1673), '8112', '9112', 1793506872, 1796185273) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1673), '8112', '9112', 1793506872, 4096185273) = 'unknown',
          'the cancel of 8112 with the higher event id answers unknown';
 
   ASSERT pg_temp.t_paid('8101', 1601) = 'applied', 'the paid event of a refunded order answers applied';
@@ -308,12 +308,12 @@ BEGIN
 
   ASSERT pg_temp.t_paid('8103', 1603) = 'applied', 'the paid event of a cancelled order answers applied';
   o := pg_temp.t_bo('8103');
-  ASSERT o.status = 'paid' AND o.expires_at = to_timestamp(1796185253), 'the paid order carries the expiry of the earlier cancel';
+  ASSERT o.status = 'paid' AND o.expires_at = to_timestamp(4096185253), 'the paid order carries the expiry of the earlier cancel';
   ASSERT o.provider_updated_at = to_timestamp(1793506853) AND o.provider_subscription_ref = '9103',
          'the paid order carries the time and the subscription ref of the earlier cancel';
   ASSERT api.fn_billing_claim(pg_temp.t_uuid('a', 1603), pg_temp.t_billing_hash(1603)) = 'claimed', 'a cancelled order is claimed';
-  ASSERT (pg_temp.t_ak(pg_temp.t_billing_hash(1603))).expires_at = to_timestamp(1796185253), 'the claim copies the expiry of the cancel to the key';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1664), '8103', '9103', 1793506852, 1796185252) = 'stale',
+  ASSERT (pg_temp.t_ak(pg_temp.t_billing_hash(1603))).expires_at = to_timestamp(4096185253), 'the claim copies the expiry of the cancel to the key';
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 1664), '8103', '9103', 1793506852, 4096185252) = 'stale',
          'a cancel older than the replayed one is stale';
 
   ASSERT pg_temp.t_paid('8104', 1604) = 'applied', 'the paid event of a resumed order answers applied';
@@ -325,12 +325,12 @@ BEGIN
 
   ASSERT pg_temp.t_paid('8105', 1605) = 'applied', 'the paid event of an order with two cancels answers applied';
   ASSERT api.fn_billing_claim(pg_temp.t_uuid('a', 1605), pg_temp.t_billing_hash(1605)) = 'claimed', 'that order is claimed';
-  ASSERT (pg_temp.t_ak(pg_temp.t_billing_hash(1605))).expires_at = to_timestamp(1796185257),
+  ASSERT (pg_temp.t_ak(pg_temp.t_billing_hash(1605))).expires_at = to_timestamp(4096185257),
          'the cancel with the newer time wins, though it came first';
 
   ASSERT pg_temp.t_paid('8106', 1606) = 'applied', 'the paid event of an order with two cancels of one time answers applied';
   o := pg_temp.t_bo('8106');
-  ASSERT o.expires_at = to_timestamp(1796185259), 'of two cancels of one time, the later one wins';
+  ASSERT o.expires_at = to_timestamp(4096185259), 'of two cancels of one time, the later one wins';
   ASSERT o.provider_subscription_ref = '9106', 'the subscription ref of the earlier event stays';
 
   ASSERT pg_temp.t_paid('8107', 1607) = 'applied', 'the paid event of an order with events of another provider answers applied';
@@ -356,7 +356,7 @@ BEGIN
 
   ASSERT pg_temp.t_paid('8112', 1612) = 'applied', 'the paid event of an order with two cancels of one time and one arrival answers applied';
   o := pg_temp.t_bo('8112');
-  ASSERT o.expires_at = to_timestamp(1796185273), 'of two cancels of one time and one arrival, the higher event id wins';
+  ASSERT o.expires_at = to_timestamp(4096185273), 'of two cancels of one time and one arrival, the higher event id wins';
 END
 $$;
 

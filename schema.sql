@@ -186,6 +186,7 @@ CREATE TABLE cves (
   cvss_v4_source          TEXT        NOT NULL DEFAULT '',
   cwe_source              TEXT        NOT NULL DEFAULT '',
   description_source      TEXT        NOT NULL DEFAULT '',
+  is_record_published     BOOLEAN     NOT NULL DEFAULT TRUE,
   exploit_ref_count       INTEGER     NOT NULL DEFAULT 0,
   has_exploitdb           BOOLEAN     NOT NULL DEFAULT FALSE,
   epss_level              SMALLINT    NOT NULL DEFAULT 0,

@@ -237,7 +237,7 @@ curl "https://api.contrastcyber.com/cve_lookup/CVE-2021-44228?include_ghsa=true"
 | `cvss_v4`                | float or null     | CVSS v4 base score (0.0–10.0); null when the CVE has no CVSS v4 vector |
 | `cvss_v4_vector`         | string or null    | CVSS v4 vector string; null when the CVE has none. A metric whose value is X (Not Defined) is left out of the vector |
 | `cvss_v4_source`         | string or null    | Who gave the CVSS v4 score shown, with the classes and the order of `cvss_v3_source`. The v4 metric is chosen on its own, so the two classes can differ |
-| `published_time`         | string (date)     | The earlier of the dates on which the CNA and NVD published the CVE, `YYYY-MM-DD` |
+| `published_time`         | string or null    | The earlier of the dates on which the CNA and NVD published the CVE, `YYYY-MM-DD`. null when CISA KEV listed the CVE before its record was published, until the record arrives |
 | `epss_score`             | float or null     | EPSS probability of exploitation in the next 30 days (0.0–1.0). null when no usable score is known, as for a CVE the EPSS feed has left out for 7 days |
 | `epss_percentile`        | float or null     | EPSS percentile rank (0.0–1.0). null when `epss_score` is null: the two are null together |
 | `cwe_id`                 | string            | The CWE identifier shown first: the first CWE of the source `cwe_source` names |
@@ -475,7 +475,7 @@ An element that is not a well-formed CVE ID is skipped and costs nothing. Such a
 | `skipped`    | integer | Elements that are not a well-formed CVE ID |
 | `failed`     | integer | Valid IDs that are not in the database, or whose stored record cannot be read |
 | `not_processed` | array of string | Well-formed IDs that the credit budget did not cover, in request order. They were not looked up. Empty when the budget covered every ID |
-| `results`    | array   | Full CVE records for the IDs found, with the fields of `GET /cve_lookup/{cve_id}`. `ghsa` is always a URL hint: bulk does not take `?include_ghsa=true` |
+| `results`    | array   | Full CVE records for the IDs found, with the fields of `GET /cve_lookup/{cve_id}`. `ghsa` is always a URL hint: bulk does not take `?include_ghsa=true`. `published_time` is null when CISA KEV listed the CVE before its record was published, until the record arrives |
 
 The [CVE Lookup example](#example-response-without-include_ghsa) shows one record. A bulk answer puts the counters around a list of such records:
 
@@ -5880,7 +5880,7 @@ A feed whose name, time or status cannot be read is left out of `db.feeds`. The 
 ```json
 {
   "status": "ok",
-  "version": "2.3.7",
+  "version": "2.3.8",
   "db": {
     "nvd": {
       "cve_count": 251430,
@@ -5915,7 +5915,7 @@ A feed whose name, time or status cannot be read is left out of `db.feeds`. The 
 When the database cannot be read, the answer is HTTP 503 with a `Retry-After: 5` header and this body:
 
 ```json
-{"status":"unavailable","version":"2.3.7","db":null,"credits":{"charged":0}}
+{"status":"unavailable","version":"2.3.8","db":null,"credits":{"charged":0}}
 ```
 
 ---
@@ -6499,7 +6499,7 @@ request target counts the bytes as sent.
 | 503  | The server is busy with requests to outside services (`upstream_busy`). The response carries `Retry-After: 5`. It costs no credits and carries no `X-RateLimit-*` headers. A request that the endpoint refuses for its method, its parameter names or its values gets that refusal instead. A request with a malformed, unknown, revoked or expired key gets it too | the endpoints that ask an outside service, `/mcp` |
 | 503  | Every place for an image request is in use (`raw_body_busy`). The response carries `Retry-After: 10`. It costs no credits | `/image_inspect` |
 | 503  | The payment cannot be settled now (`payment_unavailable`). The response carries `Retry-After: 5` | every endpoint that takes payment |
-| 503  | The database cannot be read. The body is `{"status":"unavailable","version":"2.3.7","db":null,"credits":{"charged":0}}` and the response carries `Retry-After: 5` | `/health` |
+| 503  | The database cannot be read. The body is `{"status":"unavailable","version":"2.3.8","db":null,"credits":{"charged":0}}` and the response carries `Retry-After: 5` | `/health` |
 | 504  | No TLS server or site was reached at the host name. `message` says why | `/ssl_check/`, `/headers_check/`, `/well_known/`, `/redirect_chain` |
 
 ---

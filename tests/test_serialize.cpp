@@ -296,7 +296,7 @@ void test_HEALTH_serializes_every_section(void)
   char* body = static_finishJsonBuf(json_buf);
 
   TEST_ASSERT_EQUAL_STRING(
-    R"({"status":"ok","version":"2.3.7","db":{)"
+    R"({"status":"ok","version":"2.3.8","db":{)"
       R"("nvd":{"cve_count":312000,"last_added":{"cve_id":"CVE-2026-1234",)"
         R"("published_time":"2026-08-29T10:00:00Z"}},)"
       R"("kev":{"entry_count":1300,"last_added":{"cve_id":"CVE-2026-9999",)"
@@ -317,7 +317,7 @@ void test_HEALTH_null_db_serializes_unavailable_and_null_db(void)
   char* body = static_finishJsonBuf(json_buf);
 
   TEST_ASSERT_EQUAL_STRING(
-    R"({"status":"unavailable","version":"2.3.7","db":null})" "\n", body);
+    R"({"status":"unavailable","version":"2.3.8","db":null})" "\n", body);
   free(body);
 }
 
@@ -379,7 +379,7 @@ void test_HEALTH_every_string_is_escaped_through_its_own_class(void)
   char* body = static_finishJsonBuf(json_buf);
 
   TEST_ASSERT_EQUAL_STRING(
-    R"({"status":"ok","version":"2.3.7","db":{)"
+    R"({"status":"ok","version":"2.3.8","db":{)"
       R"("nvd":{"cve_count":1,"last_added":{"cve_id":"CVE-\"1","published_time":"2026\\08"}},)"
       R"("kev":{"entry_count":2,"last_added":{"cve_id":"CVE\n9","date_added":"2026\t28"}},)"
       R"("cwe":{"entry_count":3,"last_updated":{"cwe_id":"CWE\b79","updated_at":"2026)" "\\u0001" R"(27"}},)"
@@ -1598,6 +1598,42 @@ void test_CVELOOKUP_kev_date_added_null_outside_kev(void)
   items[0].ma_kevDateAdded[0]   = '\0';
   static_fillGoldenLookup(&items[1], "CVE-2024-3400");
   strncpy(items[1].ma_kevDateAdded, "2024-03-15", CVELOOKUP_PUBLISHED_LEN);
+
+  JsonBuf_t* json_buf = static_newJsonBuf(JSONBUF_INITIAL_CAP, JSONBUF_DEFAULT_CEILING);
+  serialize_CVELOOKUP_response(&items[0], json_buf);
+  char* body = static_finishJsonBuf(json_buf);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body, NULL_FORM), body);
+  free(body);
+
+  json_buf = static_newJsonBuf(JSONBUF_INITIAL_CAP, JSONBUF_DEFAULT_CEILING);
+  serialize_CVELOOKUP_response(&items[1], json_buf);
+  body = static_finishJsonBuf(json_buf);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(body, DATE_FORM), body);
+  free(body);
+
+  CVELOOKUPBULKResult_t results;
+  memset(&results, 0, sizeof(results));
+  results.m_total      = 2;
+  results.m_processed  = 2;
+  results.m_successful = 2;
+  results.mp_items     = items;
+  json_buf = static_newJsonBuf(JSONBUF_INITIAL_CAP, JSONBUF_DEFAULT_CEILING);
+  serialize_CVELOOKUPBULK_response(&results, json_buf);
+  body = static_finishJsonBuf(json_buf);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, static_countOccurrences(body, NULL_FORM), body);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, static_countOccurrences(body, DATE_FORM), body);
+  free(body);
+}
+
+void test_CVELOOKUP_published_time_null_while_the_record_is_not_published(void)
+{
+  static const char* const NULL_FORM = R"("cvss_v4_source":null,"published_time":null,"epss_score":0.97564,)";
+  static const char* const DATE_FORM = R"("cvss_v4_source":null,"published_time":"2024-04-12","epss_score":0.97564,)";
+  CVELOOKUPRecord_t items[2];
+  static_fillGoldenLookup(&items[0], "CVE-2021-44228");
+  items[0].ma_publishedTime[0] = '\0';
+  static_fillGoldenLookup(&items[1], "CVE-2024-3400");
+  strncpy(items[1].ma_publishedTime, "2024-04-12", CVELOOKUP_PUBLISHED_LEN);
 
   JsonBuf_t* json_buf = static_newJsonBuf(JSONBUF_INITIAL_CAP, JSONBUF_DEFAULT_CEILING);
   serialize_CVELOOKUP_response(&items[0], json_buf);
@@ -6153,7 +6189,7 @@ void test_PRODUCTEXPOSURE_top_cve_count_past_its_array_is_clamped(void)
 
 void test_registration_gate_test_count(void)
 {
-  TEST_ASSERT_EQUAL_INT_MESSAGE(377, (int)Unity.NumberOfTests,
+  TEST_ASSERT_EQUAL_INT_MESSAGE(378, (int)Unity.NumberOfTests,
     "RUN_TEST list and test definitions have drifted apart - a test may be unregistered");
 }
 
@@ -12159,6 +12195,7 @@ int main(void)
   RUN_TEST(test_CVELOOKUP_golden_ghsa_database_error);
   RUN_TEST(test_CVELOOKUP_golden_ransomware_null_outside_kev);
   RUN_TEST(test_CVELOOKUP_kev_date_added_null_outside_kev);
+  RUN_TEST(test_CVELOOKUP_published_time_null_while_the_record_is_not_published);
   RUN_TEST(test_CVELOOKUP_cvss_v4_follows_its_vector_and_range);
   RUN_TEST(test_CVELOOKUP_golden_ssvc_object);
   RUN_TEST(test_CVELOOKUP_ssvc_without_a_time_writes_scored_at_null);

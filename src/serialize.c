@@ -217,9 +217,8 @@ static void static_CVELOOKUPWriteRecord(const CVELOOKUPRecord_t* record, JsonBuf
   static_writeTextOrNull("cvss_v4_source", record->ma_cvssV4Source, json_buf);
   jsonbuf_appendFormat(json_buf, ",");
 
-  jsonbuf_appendFormat(json_buf, R"("published_time":")");
-  jsonbuf_appendEscaped(json_buf, record->ma_publishedTime);
-  jsonbuf_appendFormat(json_buf, R"(",)");
+  static_writeTextOrNull("published_time", record->ma_publishedTime, json_buf);
+  jsonbuf_appendFormat(json_buf, ",");
   static_writeEpssScoreAndPercentile(record->m_epssScore, record->m_epssPercentile, json_buf);
   jsonbuf_appendFormat(json_buf, R"("cwe_id":")");
   jsonbuf_appendEscaped(json_buf, record->ma_cweId);

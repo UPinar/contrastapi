@@ -3053,7 +3053,7 @@ void test_HEALTH_db_error_answers_503_with_retry_after(void)
   TEST_ASSERT_EQUAL_INT(1, static_countResponses(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 503 Service Unavailable\r\n"));
   TEST_ASSERT_NOT_NULL(strstr(buf, "\r\nRetry-After: 5\r\n"));
-  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"status":"unavailable","version":"2.3.7","db":null,"credits":{"charged":0}})"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"status":"unavailable","version":"2.3.8","db":null,"credits":{"charged":0}})"));
   TEST_ASSERT_NULL(strstr(buf, R"("cve_count")"));
 }
 
@@ -3067,7 +3067,7 @@ void test_HEALTH_db_not_found_also_answers_503(void)
   static_callRequestHandle(req, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_INT(1, static_countResponses(buf));
   TEST_ASSERT_NOT_NULL(strstr(buf, "HTTP/1.1 503 Service Unavailable\r\n"));
-  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"status":"unavailable","version":"2.3.7","db":null,"credits":{"charged":0}})"));
+  TEST_ASSERT_NOT_NULL(strstr(buf, R"({"status":"unavailable","version":"2.3.8","db":null,"credits":{"charged":0}})"));
   TEST_ASSERT_NULL(strstr(buf, R"("cve_count")"));
 }
 
@@ -17134,6 +17134,11 @@ static void static_CVELOOKUPBranchWithoutScores(CVELOOKUPRecord_t* record)
   record->m_epssPercentile   = 0.85;
 }
 
+static void static_CVELOOKUPBranchRecordNotPublished(CVELOOKUPRecord_t* record)
+{
+  record->ma_publishedTime[0] = '\0';
+}
+
 static void static_CVELOOKUPBranchEmptyDocuments(CVELOOKUPRecord_t* record)
 {
   record->mp_cwes                 = NULL;
@@ -17170,6 +17175,7 @@ void test_mcp_CVELOOKUP_every_branch_conforms(void)
     { "outside kev",         static_CVELOOKUPBranchOutsideKev,          R"("ransomware_campaign":null,)" },
     { "feeds not loaded",    static_CVELOOKUPBranchFeedsNotLoaded,      R"("has_metasploit_module":null,"metasploit_module_count":null,"nuclei_templates":{"source":"nuclei-templates","available":false,"reason":"not_synced")" },
     { "without scores",      static_CVELOOKUPBranchWithoutScores,       R"("cvss_v3":null,"cvss_v3_vector":null,"cvss_v3_source":null,"cvss_v4":null,"cvss_v4_vector":null,"cvss_v4_source":null,"published_time":"2021-12-10","epss_score":null,"epss_percentile":null,"cwe_id":"","cwe_source":null)" },
+    { "record not published", static_CVELOOKUPBranchRecordNotPublished, R"("cvss_v4_source":"cna","published_time":null,"epss_score":)" },
     { "empty documents",     static_CVELOOKUPBranchEmptyDocuments,      R"("affected_products":[],"affected_product_count":0,"product_count_by_vendor":{},"refs":[])" },
   };
   for (size_t i = 0; i < sizeof(branches) / sizeof(branches[0]); i++)
@@ -20377,7 +20383,7 @@ void test_mcp_CVETRIAGE_item_schema_is_the_CVETRIAGEBULK_item_schema(void)
   static_assertListedItemsEqual("cve_triage", "cve_triage_bulk");
 }
 
-static int static_assertListedMembersEqual(JsonReadSpan_t properties, JsonReadSpan_t other_properties, const char* label)
+static int static_assertListedMembersEqual(JsonReadSpan_t properties, JsonReadSpan_t other_properties, const char* label, const char* skipped_name)
 {
   JsonReadSpan_t key, member, other_member;
   size_t offset = 0;
@@ -20387,6 +20393,10 @@ static int static_assertListedMembersEqual(JsonReadSpan_t properties, JsonReadSp
     char name[SCHEMA_CHECK_KEY_MAX_LEN];
     int written = snprintf(name, sizeof(name), "%.*s", (int)key.m_len, key.mp_start);
     TEST_ASSERT_TRUE_MESSAGE(written > 0 && (size_t)written < sizeof(name), label);
+    if (skipped_name != NULL && strcmp(name, skipped_name) == 0)
+    {
+      continue;
+    }
     TEST_ASSERT_EQUAL_INT_MESSAGE(JSONREAD_OK, jsonread_objectKey(other_properties, name, &other_member), name);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(member.m_len, other_member.m_len, name);
     TEST_ASSERT_EQUAL_CHAR_ARRAY_MESSAGE(member.mp_start, other_member.mp_start, member.m_len, name);
@@ -20397,10 +20407,14 @@ static int static_assertListedMembersEqual(JsonReadSpan_t properties, JsonReadSp
 
 void test_mcp_CVESEARCH_item_members_are_the_CVELOOKUP_members(void)
 {
+  static const char ITEM_PUBLISHED_TIME_SCHEMA[] = R"({"type":"string","description":"YYYY-MM-DD."})";
   char* catalogue = static_toolsListCatalogue();
   JsonReadSpan_t item_properties   = static_memberOf(static_memberOf(static_memberOf(static_memberOf(static_listedOutputSchema(catalogue, "cve_search"), "properties"), "results"), "items"), "properties");
   JsonReadSpan_t lookup_properties = static_memberOf(static_listedOutputSchema(catalogue, "cve_lookup"), "properties");
-  TEST_ASSERT_EQUAL_INT(13, static_assertListedMembersEqual(item_properties, lookup_properties, "cve_search item"));
+  TEST_ASSERT_EQUAL_INT(12, static_assertListedMembersEqual(item_properties, lookup_properties, "cve_search item", "published_time"));
+  JsonReadSpan_t item_published_time = static_memberOf(item_properties, "published_time");
+  TEST_ASSERT_EQUAL_size_t(strlen(ITEM_PUBLISHED_TIME_SCHEMA), item_published_time.m_len);
+  TEST_ASSERT_EQUAL_CHAR_ARRAY(ITEM_PUBLISHED_TIME_SCHEMA, item_published_time.mp_start, item_published_time.m_len);
   free(catalogue);
 }
 
@@ -20620,9 +20634,9 @@ void test_mcp_PRODUCTEXPOSURE_cycle_texts_are_one_text(void)
   TEST_ASSERT_EQUAL_INT(7, compared_count);
 
   JsonReadSpan_t bulk_eol = static_propertyOf(static_memberOf(static_propertyOf(static_listedOutputSchema(catalogue, "package_check_bulk"), "results"), "items"), "eol");
-  TEST_ASSERT_EQUAL_INT(6, static_assertListedMembersEqual(static_memberOf(static_propertyOf(bulk_eol, "cycle"), "properties"), static_memberOf(cycle, "properties"), "package_check_bulk eol.cycle"));
+  TEST_ASSERT_EQUAL_INT(6, static_assertListedMembersEqual(static_memberOf(static_propertyOf(bulk_eol, "cycle"), "properties"), static_memberOf(cycle, "properties"), "package_check_bulk eol.cycle", NULL));
   TEST_ASSERT_EQUAL_INT(4, static_assertListedMembersEqual(static_memberOf(static_memberOf(static_propertyOf(bulk_eol, "cycle_variants"), "items"), "properties"),
-                                                           static_memberOf(variant, "properties"), "package_check_bulk eol.cycle_variants.items"));
+                                                           static_memberOf(variant, "properties"), "package_check_bulk eol.cycle_variants.items", NULL));
   free(catalogue);
 }
 

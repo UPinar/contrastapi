@@ -49,8 +49,11 @@
       "description": "Coded as cvss_v3_source; chosen apart from it."
     },
     "published_time": {
-      "type": "string",
-      "description": "YYYY-MM-DD."
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "YYYY-MM-DD. null when CISA KEV listed the CVE before its record was published, until the record arrives."
     },
     "epss_score": {
       "type": [

@@ -53,7 +53,7 @@ PREPARE t_billing_record_query AS SELECT api.fn_billing_event_record($1, $2, $3,
 CREATE TEMP TABLE t_billing_paid_answer AS
   EXECUTE t_billing_paid_query(pg_temp.t_uuid('e', 1), pg_temp.t_uuid('a', 1), '7001');
 CREATE TEMP TABLE t_billing_set_answer AS
-  EXECUTE t_billing_set_query(pg_temp.t_uuid('e', 101), '7101', '9101', '1793506844', '1796185244');
+  EXECUTE t_billing_set_query(pg_temp.t_uuid('e', 101), '7101', '9101', '1793506844', '4096185244');
 CREATE TEMP TABLE t_billing_clear_answer AS
   EXECUTE t_billing_clear_query(pg_temp.t_uuid('e', 102), '7101', '9101', '1793506854');
 CREATE TEMP TABLE t_billing_revoke_answer AS
@@ -158,7 +158,7 @@ BEGIN
   ASSERT (pg_temp.t_be(pg_temp.t_uuid('e', 101))).provider_subscription_ref = '9101', 'the set event keeps the subscription ref';
   ASSERT (pg_temp.t_be(pg_temp.t_uuid('e', 101))).billing_action = 'set_expiry'
      AND (pg_temp.t_be(pg_temp.t_uuid('e', 101))).provider_updated_at = to_timestamp(1793506844)
-     AND (pg_temp.t_be(pg_temp.t_uuid('e', 101))).expires_at = to_timestamp(1796185244), 'the set event keeps its action, time and expiry';
+     AND (pg_temp.t_be(pg_temp.t_uuid('e', 101))).expires_at = to_timestamp(4096185244), 'the set event keeps its action, time and expiry';
   ASSERT (pg_temp.t_be(pg_temp.t_uuid('e', 102))).billing_action = 'clear_expiry'
      AND (pg_temp.t_be(pg_temp.t_uuid('e', 102))).provider_updated_at = to_timestamp(1793506854)
      AND (pg_temp.t_be(pg_temp.t_uuid('e', 102))).expires_at IS NULL, 'the clear event keeps its action and time, and no expiry';
@@ -167,7 +167,7 @@ BEGIN
   ASSERT o.provider_subscription_ref = '9101', 'the first subscription ref is stored';
   ASSERT o.status = 'claimed' AND k.active, 'an expiry change leaves the order claimed and the key active';
 
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 103), '7101', '9101', 1793506853, 1796185244) = 'stale',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 103), '7101', '9101', 1793506853, 4096185244) = 'stale',
          'a set with a time one second before the stored one is stale';
   ASSERT pg_temp.t_bo('7101') IS NOT DISTINCT FROM o AND pg_temp.t_ak(pg_temp.t_billing_hash(101)) IS NOT DISTINCT FROM k, 'a stale set changes neither row';
   ASSERT (pg_temp.t_be(pg_temp.t_uuid('e', 103))).provider IS NOT NULL, 'the event of a stale set stays';
@@ -214,16 +214,16 @@ DECLARE
   revoked_order billing_orders := pg_temp.t_bo('7103');
   revoked_key   api_keys       := pg_temp.t_ak(pg_temp.t_billing_hash(103));
 BEGIN
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 111), '7102', '9102', 1793506844, 1796185244) = 'applied',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 111), '7102', '9102', 1793506844, 4096185244) = 'applied',
          'a set on an unclaimed order applies';
-  ASSERT (pg_temp.t_bo('7102')).expires_at = to_timestamp(1796185244) AND (pg_temp.t_bo('7102')).status = 'paid',
+  ASSERT (pg_temp.t_bo('7102')).expires_at = to_timestamp(4096185244) AND (pg_temp.t_bo('7102')).status = 'paid',
          'the set wrote the expiry of the unclaimed order, which stays paid';
   ASSERT (pg_temp.t_bo('7102')).provider_updated_at = to_timestamp(1793506844), 'the set stored its time';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 123), '7102', '9102', 1793506843) = 'stale',
          'a clear older than the time a set stored is stale';
-  ASSERT (pg_temp.t_bo('7102')).expires_at = to_timestamp(1796185244), 'a stale clear leaves the expiry the set wrote';
+  ASSERT (pg_temp.t_bo('7102')).expires_at = to_timestamp(4096185244), 'a stale clear leaves the expiry the set wrote';
 
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 112), '7103', '9103', 1793506844, 1796185244) = 'revoked',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 112), '7103', '9103', 1793506844, 4096185244) = 'revoked',
          'a set on a revoked order answers revoked';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 113), '7103', '9103', 1793506844) = 'revoked',
          'a clear on a revoked order answers revoked';
@@ -231,27 +231,27 @@ BEGIN
          'a set and a clear on a revoked order change neither row';
   ASSERT (pg_temp.t_be(pg_temp.t_uuid('e', 113))).provider IS NOT NULL, 'the event on a revoked order stays';
 
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 114), '7999', '9999', 1793506844, 1796185244) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 114), '7999', '9999', 1793506844, 4096185244) = 'unknown',
          'a set on a ref with no order answers unknown';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 115), '7999', '9999', 1793506844) = 'unknown',
          'a clear on a ref with no order answers unknown';
   ASSERT (pg_temp.t_be(pg_temp.t_uuid('e', 114))).provider_order_ref = '7999'
      AND (pg_temp.t_be(pg_temp.t_uuid('e', 115))).provider_subscription_ref = '9999', 'the event of an unknown order stays with its refs';
   ASSERT (pg_temp.t_be(pg_temp.t_uuid('e', 114))).provider_updated_at = to_timestamp(1793506844)
-     AND (pg_temp.t_be(pg_temp.t_uuid('e', 114))).expires_at = to_timestamp(1796185244),
+     AND (pg_temp.t_be(pg_temp.t_uuid('e', 114))).expires_at = to_timestamp(4096185244),
          'the set event of an unknown order keeps its time and expiry, so a later paid order can replay it';
   ASSERT (pg_temp.t_be(pg_temp.t_uuid('e', 115))).billing_action = 'clear_expiry'
      AND (pg_temp.t_be(pg_temp.t_uuid('e', 115))).provider_updated_at = to_timestamp(1793506844),
          'the clear event of an unknown order keeps its action and time';
   ASSERT (pg_temp.t_bo('7999')).provider IS NULL, 'an unknown order is not written';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 118), '7105', '9105', 1793506844, 1796185244) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 118), '7105', '9105', 1793506844, 4096185244) = 'unknown',
          'a set reads only the orders of Lemon Squeezy';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 119), '7105', '9105', 1793506844) = 'unknown',
          'a clear reads only the orders of Lemon Squeezy';
   ASSERT api.fn_billing_lemonsqueezy_revoke(pg_temp.t_uuid('e', 122), 'order_refunded', '7105') = 'unknown',
          'a revoke reads only the orders of Lemon Squeezy';
 
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 116), '7102', NULL, 1793506844, 1796185244) IS NULL,
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 116), '7102', NULL, 1793506844, 4096185244) IS NULL,
          'a NULL subscription ref answers NULL';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 117), '7102', '9102', NULL) IS NULL, 'a NULL time answers NULL';
   ASSERT (pg_temp.t_be(pg_temp.t_uuid('e', 116))).provider IS NULL AND (pg_temp.t_be(pg_temp.t_uuid('e', 117))).provider IS NULL,
@@ -265,9 +265,9 @@ DO $$
 DECLARE
   revoked_key api_keys := pg_temp.t_ak(pg_temp.t_billing_hash(104));
 BEGIN
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 120), '7104', '9104', 1793506844, 1796185244) = 'applied',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 120), '7104', '9104', 1793506844, 4096185244) = 'applied',
          'a set on the order of a key revoked by hand applies to the order';
-  ASSERT (pg_temp.t_bo('7104')).expires_at = to_timestamp(1796185244), 'the set wrote the order expiry';
+  ASSERT (pg_temp.t_bo('7104')).expires_at = to_timestamp(4096185244), 'the set wrote the order expiry';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 121), '7104', '9104', 1793506845) = 'applied',
          'a clear on the order of a key revoked by hand applies to the order';
   ASSERT (pg_temp.t_bo('7104')).expires_at IS NULL, 'the clear removed the order expiry';
@@ -519,7 +519,7 @@ BEGIN
   ASSERT pg_temp.t_order_lock_count() = lock_count + 1, 'a revoke takes the same lock as the paid order of its ref';
   ASSERT api.fn_billing_lemonsqueezy_revoke(pg_temp.t_uuid('e', 803), 'subscription_expired', '7805') = 'unknown', 'the revoke of 7805 is unknown';
   ASSERT pg_temp.t_holds_order_lock('7805') AND pg_temp.t_order_lock_count() = lock_count + 2, 'a revoke takes the lock of its ref';
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 804), '7806', '9806', 1793506880, 1796185280) = 'unknown',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 804), '7806', '9806', 1793506880, 4096185280) = 'unknown',
          'the set of 7806 is unknown';
   ASSERT pg_temp.t_holds_order_lock('7806') AND pg_temp.t_order_lock_count() = lock_count + 3, 'a set takes the lock of its ref';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 805), '7807', '9807', 1793506881) = 'unknown',
@@ -535,9 +535,9 @@ INSERT INTO billing_orders (provider, provider_order_ref, status) VALUES ('manua
 SELECT pg_temp.t_claimed('7106', 106, NULL, NULL);
 DO $$
 BEGIN
-  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 130), '7106', '9106', 1793506844, 1796185244) = 'applied',
+  ASSERT api.fn_billing_lemonsqueezy_set_expiry(pg_temp.t_uuid('e', 130), '7106', '9106', 1793506844, 4096185244) = 'applied',
          'a set locks the Lemon Squeezy order, not the manual order of the same ref';
-  ASSERT (pg_temp.t_ak(pg_temp.t_billing_hash(106))).expires_at = to_timestamp(1796185244), 'the set wrote the key of the Lemon Squeezy order';
+  ASSERT (pg_temp.t_ak(pg_temp.t_billing_hash(106))).expires_at = to_timestamp(4096185244), 'the set wrote the key of the Lemon Squeezy order';
   ASSERT api.fn_billing_lemonsqueezy_clear_expiry(pg_temp.t_uuid('e', 131), '7106', '9106', 1793506845) = 'applied',
          'a clear locks the Lemon Squeezy order';
   ASSERT (pg_temp.t_ak(pg_temp.t_billing_hash(106))).expires_at IS NULL, 'the clear wrote the key of the Lemon Squeezy order';

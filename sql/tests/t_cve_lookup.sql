@@ -302,6 +302,19 @@ BEGIN
 END
 $$;
 
+INSERT INTO cves (cve_id, published_time, is_record_published) VALUES
+  ('CVE-2001-0091', '2001-05-06', false),
+  ('CVE-2001-0092', '2001-05-07', true);
+
+DO $$
+BEGIN
+  ASSERT (SELECT array_agg(l.cve_id || '=' || coalesce(l.published_time::text, 'null') ORDER BY l.cve_id)
+            FROM api.fn_cve_lookup(ARRAY['CVE-2001-0091', 'CVE-2001-0092'], 30, 5, 20, 10, 20) AS l)
+         = ARRAY['CVE-2001-0091=null', 'CVE-2001-0092=2001-05-07'],
+         'L1 and L2: a row whose record is not published answers published_time NULL, and a published row answers its day';
+END
+$$;
+
 DO $$
 BEGIN
   ASSERT (SELECT prosecdef AND provolatile = 's' AND proisstrict FROM pg_proc
